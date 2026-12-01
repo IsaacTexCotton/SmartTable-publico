@@ -27,6 +27,12 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.144.1', data: '01/12/2026',
+      mudancas: [
+        'Organização interna, sem mudança no uso: o texto de estilo da Central de Contatos do Google (cerca de 18 KB, que estava no meio do código do painel) passou para constantes no início do módulo, sem alterar uma letra.',
+      ],
+    },
+    {
       versao: '1.144.0', data: '01/12/2026',
       mudancas: [
         'O painel de novidades (Alt+L) e o histórico do Guia (Shift+Alt+I) passam a listar só as versões de 1.100.0 em diante. As anteriores (1.1.0 a 1.99.0) saíram do script, para ele carregar menos texto em toda página do CRM; continuam guardadas no repositório, em docs/historico. Nada mais muda no uso.',
