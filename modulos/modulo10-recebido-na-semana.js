@@ -444,13 +444,7 @@
    * DESENHO
    * --------------------------------------------------------------------- */
 
-  /** @param {string} texto @param {object} estilo @returns {HTMLElement} */
-  function criarDiv(texto, estilo) {
-    const el = document.createElement('div');
-    if (texto) el.textContent = texto;
-    Object.assign(el.style, estilo || {});
-    return el;
-  }
+  const criarDiv = (texto, estilo) => window.__smartTableUtil.criarDiv(texto, estilo); // Módulo 0
 
   function fecharPainel() {
     if (!painelEl) return;

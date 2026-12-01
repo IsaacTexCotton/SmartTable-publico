@@ -202,12 +202,11 @@
   function agendarInstalacao() {
     if (instalacaoAgendada) return;
     instalacaoAgendada = true;
-    const executar = function () { instalacaoAgendada = false; instalarCampo(); };
-    if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(executar);
-    else window.setTimeout(executar, 16);
+    window.__smartTableUtil.agendarPorQuadro(function () { instalacaoAgendada = false; instalarCampo(); });
   }
 
   function instalar() {
+    if (window.__smartTableUtil?.naPaginaDoCliente?.() === false) return; // o campo só existe no perfil do cliente: fora dele nem observer
     if (!document.body) {
       window.setTimeout(instalar, 100);
       return;

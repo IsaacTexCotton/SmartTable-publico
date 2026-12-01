@@ -496,7 +496,15 @@
         concluirOperacao(cnpj, id, true, false);
       }
     }
-    observador = new MutationObserver(conferir);
+    // Só AGENDA (um quadro): `conferir` lê e interpreta o estado do dia no localStorage, e o CRM muda a lista de contatos em rajadas (v1.143.6).
+    let conferenciaAgendada = false;
+    observador = new MutationObserver(function () {
+      const agendar = window.__smartTableUtil?.agendarPorQuadro;
+      if (typeof agendar !== 'function') { conferir(); return; }
+      if (conferenciaAgendada) return;
+      conferenciaAgendada = true;
+      agendar(function () { conferenciaAgendada = false; conferir(); });
+    });
     observador.observe(alvo, { childList: true, subtree: true, attributes: true, characterData: true });
     temporizador = window.setTimeout(function () {
       finalizarEspera();

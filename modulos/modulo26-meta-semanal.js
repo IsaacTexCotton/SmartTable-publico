@@ -190,12 +190,7 @@
    * DESENHO
    * --------------------------------------------------------------------- */
 
-  function criarDiv(texto, estilo) {
-    const el = document.createElement('div');
-    if (texto) el.textContent = texto;
-    Object.assign(el.style, estilo || {});
-    return el;
-  }
+  const criarDiv = (texto, estilo) => window.__smartTableUtil.criarDiv(texto, estilo); // Módulo 0
 
   const moeda = (v) => util()?.formatarMoeda?.(v) ?? String(v);
   const diaMes = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;

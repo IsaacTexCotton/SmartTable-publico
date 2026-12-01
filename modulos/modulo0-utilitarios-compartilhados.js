@@ -168,9 +168,16 @@
   function instalarVigiaDoMenu() {
     if (vigiaDoMenuInstalada) return;
     vigiaDoMenuInstalada = true;
+    // Só AGENDA (um quadro): várias mudanças de classe/estilo no mesmo quadro viram uma reação só (v1.143.6; antes, 2 leituras de layout e um timer por mudança).
+    let reacaoAgendada = false;
     const reagir = () => {
-      reposicionarAcompanhados();
-      setTimeout(reposicionarAcompanhados, ESPERA_ANIMACAO_MENU_MS);
+      if (reacaoAgendada) return;
+      reacaoAgendada = true;
+      agendarPorQuadro(() => {
+        reacaoAgendada = false;
+        reposicionarAcompanhados();
+        setTimeout(reposicionarAcompanhados, ESPERA_ANIMACAO_MENU_MS);
+      });
     };
     window.addEventListener('resize', reposicionarAcompanhados);
     try {
@@ -211,11 +218,102 @@
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
+  /**
+   * Roda `funcao` uma vez, no próximo quadro (requestAnimationFrame), com reserva por tempo: aba escondida não roda rAF, e sem a reserva uma conferência
+   * pendente nunca mais seria agendada. Para observers: o callback só marca "há trabalho" e chama isto, e várias mudanças do DOM no mesmo quadro viram UMA
+   * execução (padrão dos Módulos 34, 35, 39 e 46; v1.143.6).
+   * @param {() => void} funcao
+   */
+  function agendarPorQuadro(funcao) {
+    let feito = false;
+    let reserva = null;
+    const rodar = () => {
+      if (feito) return;
+      feito = true;
+      if (reserva !== null) window.clearTimeout(reserva);
+      funcao();
+    };
+    if (typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(rodar);
+      reserva = window.setTimeout(rodar, 250);
+    } else {
+      window.setTimeout(rodar, 16);
+    }
+  }
+
   // ============================================================
   // NAVEGAÇÃO
   // ============================================================
   function montarUrlCliente(grupoId, cnpj) {
     return `${location.origin}/crm/clientes/grupo/${grupoId}?cnpj=${encodeURIComponent(cnpj)}`;
+  }
+
+  /**
+   * `<div>` com texto (só `textContent`, nunca HTML) e estilo inline. Era copiada, idêntica, em 8 módulos (v1.143.7).
+   * @param {string} [texto]
+   * @param {Object<string, string>} [estilo]
+   * @returns {HTMLDivElement}
+   */
+  function criarDiv(texto, estilo) {
+    const el = document.createElement('div');
+    if (texto) el.textContent = texto;
+    Object.assign(el.style, estilo || {});
+    return el;
+  }
+
+  /**
+   * Elemento com classe, texto (só `textContent`, nunca HTML), filhos e estilo inline. Era copiado, igual, nos Módulos 39, 43, 44, 45 (sem `estilo`) e 46 (v1.143.10).
+   * @param {string} tag
+   * @param {string} [classe]
+   * @param {string|number|null} [texto]
+   * @param {(Node|null|undefined|false)[]} [filhos]
+   * @param {Object<string, string>} [estilo]
+   * @returns {HTMLElement}
+   */
+  function no(tag, classe, texto, filhos, estilo) {
+    const e = document.createElement(tag);
+    if (classe) e.className = classe;
+    if (estilo) Object.assign(e.style, estilo);
+    if (texto !== undefined && texto !== null) e.textContent = texto;
+    (filhos || []).forEach((f) => { if (f) e.appendChild(f); });
+    return e;
+  }
+
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  /**
+   * Ícone SVG de um traço (contorno arredondado, `currentColor`), no padrão dos ícones do CRM. `caminho` é o atributo `d` do `<path>`.
+   * @param {string} classe
+   * @param {string} caminho
+   * @returns {SVGSVGElement}
+   */
+  function icone(classe, caminho) {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', classe);
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('stroke-linejoin', 'round');
+    path.setAttribute('stroke-width', '2');
+    path.setAttribute('d', caminho);
+    svg.appendChild(path);
+    return svg;
+  }
+
+  /**
+   * Está na tela do cliente? Ela é `/crm/clientes/grupo/{id}?cnpj=...` (fato do CRM, `docs/crm-e-armadilhas.md`). Módulo que só tem o que fazer ali usa isto
+   * para NÃO montar observer nem sondagem nas outras telas (v1.143.5). Lê o endereço no carregamento: o CRM troca de tela recarregando a página.
+   * @returns {boolean}
+   */
+  function naPaginaDoCliente() {
+    try {
+      return /^\/crm\/clientes\/grupo\/\d+\/?$/.test(window.location.pathname);
+    } catch (_) {
+      return false;
+    }
   }
 
   // ============================================================
@@ -813,7 +911,11 @@
     acompanharMenuLateral,
     esperar,
     montarUrlCliente,
-    maiorAtrasoEntre,
+    naPaginaDoCliente,
+    criarDiv,
+    no,
+    icone,
+    agendarPorQuadro,
     escolherTituloRepresentativo,
     config,
     registrarPainel,
@@ -822,7 +924,6 @@
     modulosCarregados,
     modulosFaltando,
     MODULOS_ESPERADOS,
-    hashDeFrase,
     escolherVariante,
     dataIso,
     dataCurtaDeIso,

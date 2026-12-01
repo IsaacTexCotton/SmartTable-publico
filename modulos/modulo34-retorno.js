@@ -175,9 +175,9 @@
   let cartaoComLarguraCalculada = null;
   let vigiaDeTamanho = null;
 
+  // Um quadro com reserva por tempo (aba escondida não roda rAF): agendarPorQuadro do Módulo 0.
   function agendarQuadro(funcao) {
-    if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(funcao);
-    else window.setTimeout(funcao, 16);
+    window.__smartTableUtil.agendarPorQuadro(funcao);
   }
 
   function ajustarLarguraSeNecessario(cartao, forcar) {

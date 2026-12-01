@@ -78,11 +78,15 @@
    * --------------------------------------------------------------------- */
   const SEM_VALOR = /n[ãa]o cadastrado|n[ãa]o informado/i;
 
-  /** CNPJ da URL da página do cliente (14 caracteres; a raiz pode ser alfanumérica). '' fora da tela do cliente. */
+  /**
+   * CNPJ da URL da página do cliente (14 caracteres; a raiz pode ser alfanumérica). '' fora da tela do cliente.
+   * O CRM mostra o CNPJ de raiz iniciada em 0 SEM o zero (12 ou 13 dígitos, só números; ver cnpjCompleto no Módulo 0): completa com zeros à esquerda.
+   */
   function cnpjDaPagina() {
     let bruto = '';
     try { bruto = new URLSearchParams(window.location.search).get('cnpj') || ''; } catch (_) { return ''; }
-    const limpo = String(bruto).replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+    let limpo = String(bruto).replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+    if (/^\d{12,13}$/.test(limpo)) limpo = limpo.padStart(14, '0');
     return /^[0-9A-Z]{12}[0-9]{2}$/.test(limpo) ? limpo : '';
   }
 
@@ -194,34 +198,12 @@
   /* ---------------------------------------------------------------------
    * DOM
    * --------------------------------------------------------------------- */
-  const SVG_NS = 'http://www.w3.org/2000/svg';
   const CAMINHO_CELULAR = 'M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z';
   const CAMINHO_X = 'M6 18L18 6M6 6l12 12';
 
-  function no(tag, classe, texto, filhos, estilo) {
-    const e = document.createElement(tag);
-    if (classe) e.className = classe;
-    if (estilo) Object.assign(e.style, estilo);
-    if (texto !== undefined && texto !== null) e.textContent = texto;
-    (filhos || []).forEach((f) => { if (f) e.appendChild(f); });
-    return e;
-  }
+  const no = (tag, classe, texto, filhos, estilo) => window.__smartTableUtil.no(tag, classe, texto, filhos, estilo); // Módulo 0
 
-  function icone(classe, caminho) {
-    const svg = document.createElementNS(SVG_NS, 'svg');
-    svg.setAttribute('class', classe);
-    svg.setAttribute('fill', 'none');
-    svg.setAttribute('stroke', 'currentColor');
-    svg.setAttribute('viewBox', '0 0 24 24');
-    svg.setAttribute('aria-hidden', 'true');
-    const path = document.createElementNS(SVG_NS, 'path');
-    path.setAttribute('stroke-linecap', 'round');
-    path.setAttribute('stroke-linejoin', 'round');
-    path.setAttribute('stroke-width', '2');
-    path.setAttribute('d', caminho);
-    svg.appendChild(path);
-    return svg;
-  }
+  const icone = (classe, caminho) => window.__smartTableUtil.icone(classe, caminho); // Módulo 0
 
   let botaoEl = null;
   let painelEl = null;

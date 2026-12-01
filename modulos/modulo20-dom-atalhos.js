@@ -61,29 +61,8 @@
     return false;
   }
 
-  // Espera (polling) o botão aparecer em OUTRA janela same-origin. Lê
-  // janela.document a cada tentativa: o document de uma aba recém-aberta
-  // começa como about:blank e é trocado quando a navegação termina.
-  // Resolve com o elemento, ou null se a aba fechar ou o tempo esgotar.
-  function esperarElementoVisivelPorTextoNaJanela(seletorBase, trecho, janela, timeoutMs, intervaloMs) {
-    return new Promise((resolve) => {
-      const prazoFinal = Date.now() + timeoutMs;
-      (function tentar() {
-        if (janela.closed) return resolve(null);
-        let el = null;
-        try {
-          el = encontrarElementoVisivelPorTexto(seletorBase, trecho, janela.document);
-        } catch (erro) {
-          return resolve(null);
-        }
-        if (el) return resolve(el);
-        if (Date.now() >= prazoFinal) return resolve(null);
-        setTimeout(tentar, intervaloMs);
-      })();
-    });
-  }
-
-  // Igual à anterior, mas pra qualquer condição. Resolve true quando ela
+  // Espera (polling) uma condição em OUTRA janela same-origin. Lê janela.document a cada tentativa: o document de uma aba recém-aberta
+  // começa como about:blank e é trocado quando a navegação termina. Resolve true quando ela
   // bate, false se a aba fechar ou o tempo esgotar.
   function esperarCondicaoNaJanela(condicao, janela, timeoutMs, intervaloMs) {
     return new Promise((resolve) => {
@@ -199,7 +178,6 @@
     elementoVisivel,
     encontrarElementoVisivelPorTexto,
     clicarBotaoPorTexto,
-    esperarElementoVisivelPorTextoNaJanela,
     esperarCondicaoNaJanela,
     esperarRelatorioProntoNaJanela,
     simularCliqueCompleto,

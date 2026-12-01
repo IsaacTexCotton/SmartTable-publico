@@ -437,12 +437,7 @@
    * DESENHO
    * --------------------------------------------------------------------- */
 
-  function criarDiv(texto, estilo) {
-    const el = document.createElement('div');
-    if (texto) el.textContent = texto;
-    Object.assign(el.style, estilo || {});
-    return el;
-  }
+  const criarDiv = (texto, estilo) => window.__smartTableUtil.criarDiv(texto, estilo); // Módulo 0
 
   function criarBotao(texto, acao, primario) {
     const b = document.createElement('button');

@@ -280,32 +280,10 @@
   };
 
   /** Elemento com `classe` (as nativas, de CLASSES), texto (textContent), filhos e, só no que classe nenhuma resolve, estilo. */
-  function no(tag, classe, texto, filhos, estilo) {
-    const e = document.createElement(tag);
-    if (classe) e.className = classe;
-    if (estilo) Object.assign(e.style, estilo);
-    if (texto !== undefined && texto !== null) e.textContent = texto;
-    (filhos || []).forEach((f) => { if (f) e.appendChild(f); });
-    return e;
-  }
-  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const no = (tag, classe, texto, filhos, estilo) => window.__smartTableUtil.no(tag, classe, texto, filhos, estilo); // Módulo 0
   const CAMINHO_AVISO = 'M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z';
   const CAMINHO_X = 'M6 18L18 6M6 6l12 12';
-  function icone(classe, caminho) {
-    const svg = document.createElementNS(SVG_NS, 'svg');
-    svg.setAttribute('class', classe);
-    svg.setAttribute('fill', 'none');
-    svg.setAttribute('stroke', 'currentColor');
-    svg.setAttribute('viewBox', '0 0 24 24');
-    svg.setAttribute('aria-hidden', 'true');
-    const path = document.createElementNS(SVG_NS, 'path');
-    path.setAttribute('stroke-linecap', 'round');
-    path.setAttribute('stroke-linejoin', 'round');
-    path.setAttribute('stroke-width', '2');
-    path.setAttribute('d', caminho);
-    svg.appendChild(path);
-    return svg;
-  }
+  const icone = (classe, caminho) => window.__smartTableUtil.icone(classe, caminho); // Módulo 0
 
   let avisoEl = null;
   let formularioEl = null;

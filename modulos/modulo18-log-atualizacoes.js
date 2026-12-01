@@ -24,6 +24,54 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.143.10', data: '01/12/2026',
+      mudancas: [
+        'Organização interna, sem mudança no uso: as funções que montam elementos e ícones dos painéis no padrão do CRM (2ª via, Plano, Verificar no banco, Aviso de suspensão e Celular no Systêxtil) estavam copiadas em 5 módulos e passaram a existir só no Módulo 0.',
+      ],
+    },
+    {
+      versao: '1.143.9', data: '01/12/2026',
+      mudancas: [
+        'Organização interna, sem mudança no uso: saíram do código três funções que nenhum módulo usava (maiorAtrasoEntre e hashDeFrase do Módulo 0 como itens públicos, e esperarElementoVisivelPorTextoNaJanela do Módulo 20).',
+      ],
+    },
+    {
+      versao: '1.143.8', data: '01/12/2026',
+      mudancas: [
+        'Organização interna, com um ajuste pequeno: os Módulos 34 (Retorno rápido), 35 (nome padronizado) e 39 (2ª via) passaram a usar a mesma rotina do Módulo 0 para esperar o próximo quadro. No Retorno rápido e no nome padronizado isso acrescenta uma proteção para aba escondida (o ajuste não fica preso até a aba voltar).',
+      ],
+    },
+    {
+      versao: '1.143.7', data: '01/12/2026',
+      mudancas: [
+        'Organização interna, sem mudança no uso: a função que monta caixas de texto dos painéis (criarDiv) estava copiada igual em 8 módulos e passou a existir só no Módulo 0.',
+      ],
+    },
+    {
+      versao: '1.143.6', data: '01/12/2026',
+      mudancas: [
+        'Menos trabalho em segundo plano quando o CRM redesenha a tela: o selo dos títulos em acordo, o reposicionamento dos painéis ao lado do menu lateral, o cartão "Aviso de suspensão" e a espera da Checagem de Retornos passaram a reagir uma vez por quadro, e não a cada mudança. O comportamento é o mesmo; o selo e o cartão podem levar um quadro (cerca de 16 ms) a mais para se ajustar.',
+      ],
+    },
+    {
+      versao: '1.143.5', data: '01/12/2026',
+      mudancas: [
+        'Os botões "Preparar 2ª via" e o campo de nome padronizado deixaram de vigiar a página nas telas em que não aparecem (lista de clientes e outras telas): menos trabalho em segundo plano. Na tela do cliente nada muda.',
+      ],
+    },
+    {
+      versao: '1.143.4', data: '01/12/2026',
+      mudancas: [
+        'O SmartTable passa a carregar só na janela principal do CRM, não dentro de quadros da página. O CRM não abre suas próprias telas em quadros, então nada muda no uso; é menos código carregado à toa.',
+      ],
+    },
+    {
+      versao: '1.143.3', data: '01/12/2026',
+      mudancas: [
+        'Corrigido: em cliente cujo CNPJ começa com zero (a tela mostra 13 dígitos), os botões "Preparar 2ª via" e "Celular no Systêxtil" não funcionavam: a 2ª via recusava o CNPJ e o botão do celular nem aparecia. Agora o zero é restaurado e o Systêxtil recebe o CNPJ completo. O "Não cobrar" desses clientes continua sendo consultado como antes.',
+      ],
+    },
+    {
       versao: '1.143.2', data: '01/12/2026',
       mudancas: [
         'Preparar 2ª via: reabrir a janela em até 1 minuto reaproveita a leitura das outras razões do grupo, em vez de baixar a página de cada razão a cada abertura. "Não cobrar" e "fora do relatório" continuam conferidos na hora, e enviar um lote esvazia essa leitura guardada.',

@@ -1,11 +1,12 @@
 // ==UserScript==
 // @name         SmartTable — Automação de Cobrança TexCotton
 // @namespace    https://github.com/IsaacTexCotton/SmartTable
-// @version      1.143.2
+// @version      1.143.10
 // @description  Automação de cobrança no CRM TexCotton: classificação, fila, alertas, contexto adicional, promessa rápida (Alt+N), retorno rápido por frases reutilizáveis e registro de contatos.
 // @author       Isaac
 // @match        https://texhub.texcotton.com.br/crm/*
 // @run-at       document-idle
+// @noframes
 // @grant        none
 // @updateURL    https://raw.githubusercontent.com/IsaacTexCotton/SmartTable-publico/main/smart-table.user.js
 // @downloadURL  https://raw.githubusercontent.com/IsaacTexCotton/SmartTable-publico/main/smart-table.user.js

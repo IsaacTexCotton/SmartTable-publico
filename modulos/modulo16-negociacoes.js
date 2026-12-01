@@ -390,7 +390,16 @@
     // Marcar só mexe em atributo, então não realimenta o observador.
     const tabela = document.getElementById('tabela-titulos-ds');
     if (!tabela) return;
-    new MutationObserver(() => { if (estado.pronto) marcarTitulosNaTabela(); }).observe(tabela, { childList: true, subtree: true });
+    // Só AGENDA (um quadro): várias mudanças do CRM no mesmo quadro viram uma marcação só (v1.143.6; antes, uma varredura das linhas por mudança).
+    let marcacaoAgendada = false;
+    const agendar = window.__smartTableUtil?.agendarPorQuadro;
+    new MutationObserver(() => {
+      if (!estado.pronto) return;
+      if (typeof agendar !== 'function') { marcarTitulosNaTabela(); return; }
+      if (marcacaoAgendada) return;
+      marcacaoAgendada = true;
+      agendar(() => { marcacaoAgendada = false; marcarTitulosNaTabela(); });
+    }).observe(tabela, { childList: true, subtree: true });
   }
 
   /* ---------------------------------------------------------------------

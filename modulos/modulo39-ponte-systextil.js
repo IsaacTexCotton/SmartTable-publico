@@ -91,7 +91,6 @@
     nomeEmpresa: 'text-sm text-gray-800',
   });
 
-  const SVG_NS = 'http://www.w3.org/2000/svg';
   const CAMINHO_DOCUMENTO = 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z';
   const CAMINHO_X = 'M6 18L18 6M6 6l12 12';
 
@@ -183,6 +182,10 @@
    * --------------------------------------------------------------------- */
   const util = () => window.__smartTableUtil;
 
+  // O CRM mostra (e a URL traz) o CNPJ de raiz iniciada em 0 SEM o zero: 13 dígitos (fato confirmado, ver cnpjCompleto no Módulo 0).
+  const completarCnpj = (valor) => util().cnpjCompleto(valor);
+
+  /** Dígitos do CNPJ da URL, do jeito que o CRM apresenta (12 a 14, valor CRU: é a chave do Módulo 12). '' se não der 14 depois de completar. */
   function cnpjAtual() {
     let valor = '';
     try {
@@ -191,7 +194,7 @@
       return '';
     }
     const digitos = String(valor).replace(/\D/g, '');
-    return /^\d{14}$/.test(digitos) ? digitos : '';
+    return /^\d{14}$/.test(completarCnpj(digitos)) ? digitos : '';
   }
 
   function validarCodigo(valor, limite, rotulo) {
@@ -203,7 +206,7 @@
   }
 
   function validarCnpj(valor) {
-    const digitos = String(valor ?? '').replace(/\D/g, '');
+    const digitos = completarCnpj(valor);
     if (!/^\d{14}$/.test(digitos)) {
       throw new Error('Não foi possível identificar o CNPJ completo da empresa no CRM.');
     }
@@ -272,7 +275,7 @@
   function montarLinha(bruto, empresa, referencia) {
     const titulo = String(bruto?.numeroTitulo ?? '').trim();
     const parcela = String(bruto?.sequencia ?? '').trim();
-    const cnpj = String(empresa.cnpj ?? '').replace(/\D/g, '');
+    const cnpj = completarCnpj(empresa.cnpj);
     const vencimento = lerDataIso(bruto?.dataVencimento);
     const dias = vencimento ? Math.round((referencia.getTime() - vencimento.getTime()) / 86400000) : null;
     const linha = {
@@ -305,12 +308,13 @@
   function coletarTitulosDaEmpresaAtual() {
     const lista = window.__TITULOS_ABERTOS__;
     if (!Array.isArray(lista)) throw new Error('O CRM não trouxe a lista de títulos desta empresa.');
-    const cnpj = validarCnpj(cnpjAtual());
+    const cnpjDaUrl = cnpjAtual();
+    const cnpj = validarCnpj(cnpjDaUrl); // completo (14): vai no pedido ao Systêxtil
     const emAcordo = window.__negociacoes?.tituloEmAcordo;
     const foraDoRelatorio = window.__alertaCliente?.tituloForaDoRelatorio;
     let suprimida = false;
     try {
-      suprimida = window.__alertaCliente?.estaSuprimidoDaPrioridade?.(cnpj) === true;
+      suprimida = window.__alertaCliente?.estaSuprimidoDaPrioridade?.(cnpjDaUrl) === true; // o Módulo 12 guarda pelo CNPJ cru da URL
     } catch (_) {
       throw new Error('Não foi possível verificar a regra "Não cobrar" desta empresa.');
     }
@@ -652,30 +656,9 @@
   /* ---------------------------------------------------------------------
    * DOM (sempre textContent e APIs de DOM: nada de innerHTML com dado do CRM)
    * --------------------------------------------------------------------- */
-  function no(tag, classe, texto, filhos, estilo) {
-    const e = document.createElement(tag);
-    if (classe) e.className = classe;
-    if (estilo) Object.assign(e.style, estilo);
-    if (texto !== undefined && texto !== null) e.textContent = texto;
-    (filhos || []).forEach((f) => { if (f) e.appendChild(f); });
-    return e;
-  }
+  const no = (tag, classe, texto, filhos, estilo) => window.__smartTableUtil.no(tag, classe, texto, filhos, estilo); // Módulo 0
 
-  function icone(classe, caminho) {
-    const svg = document.createElementNS(SVG_NS, 'svg');
-    svg.setAttribute('class', classe);
-    svg.setAttribute('fill', 'none');
-    svg.setAttribute('stroke', 'currentColor');
-    svg.setAttribute('viewBox', '0 0 24 24');
-    svg.setAttribute('aria-hidden', 'true');
-    const path = document.createElementNS(SVG_NS, 'path');
-    path.setAttribute('stroke-linecap', 'round');
-    path.setAttribute('stroke-linejoin', 'round');
-    path.setAttribute('stroke-width', '2');
-    path.setAttribute('d', caminho);
-    svg.appendChild(path);
-    return svg;
-  }
+  const icone = (classe, caminho) => window.__smartTableUtil.icone(classe, caminho); // Módulo 0
 
   function botao(classe, texto, papel, aoClicar) {
     const el = no('button', classe, texto);
@@ -1059,25 +1042,11 @@
   // 34, 35 e 46, v1.137.2): 300 mudanças alheias faziam 300 conferências (602 getElementById, 300 querySelector e 300 timers); agora uma por quadro.
   // O quadro tem uma reserva por tempo: aba escondida não roda requestAnimationFrame, e sem a reserva a conferência pendente nunca mais seria
   // agendada (a flag ficaria presa) enquanto a aba não voltasse a ficar visível.
-  const RESERVA_DO_QUADRO_MS = 250;
-  const ESPERA_SEM_QUADRO_MS = 16;
   let conferenciaAgendada = false;
 
+  // Um quadro com reserva por tempo: agendarPorQuadro do Módulo 0 (era uma cópia local, v1.143.1).
   function agendarQuadro(funcao) {
-    let feito = false;
-    let reserva = null;
-    const rodar = () => {
-      if (feito) return;
-      feito = true;
-      if (reserva !== null) window.clearTimeout(reserva);
-      funcao();
-    };
-    if (typeof window.requestAnimationFrame === 'function') {
-      window.requestAnimationFrame(rodar);
-      reserva = window.setTimeout(rodar, RESERVA_DO_QUADRO_MS);
-    } else {
-      window.setTimeout(rodar, ESPERA_SEM_QUADRO_MS);
-    }
+    util().agendarPorQuadro(funcao);
   }
 
   /** O que o observer fazia a cada mudança, agora uma vez por quadro. */
@@ -1092,6 +1061,7 @@
   }
 
   function observarInstalacao() {
+    if (util()?.naPaginaDoCliente?.() === false) return; // a tabela de títulos só existe na tela do cliente: fora dela nem observer nem sondagem
     instalarBotao();
     if (observerInstalacao || !document.body) return;
 
