@@ -87,8 +87,13 @@
   /* ---------------------------------------------------------------------
    * REGRA DO ALERTA (a do CRM) E IDENTIDADE DO TÍTULO
    * --------------------------------------------------------------------- */
-  /** SCPC da página ("s" ou "n", minúsculo): a MESMA leitura do Módulo 1 (obterValorScpc) e do Módulo 5. `null` = não achou ou valor inesperado. */
-  function scpcDaPagina(raiz = document) {
+  /**
+   * SCPC da página ("s" ou "n", minúsculo): a MESMA leitura do Módulo 1 (obterValorScpc) e do Módulo 5. `null` = não achou ou valor inesperado.
+   * A raiz é OBRIGATÓRIA e sem valor padrão: um `document` implícito leria o SCPC da página aberta e o aplicaria aos títulos de OUTRO cliente
+   * (a aba de outro cliente que fechou, um objeto sem `document`). Sem raiz utilizável = `null` (leitura impossível, falha fechada).
+   */
+  function scpcDaPagina(raiz) {
+    if (!raiz || typeof raiz.querySelectorAll !== 'function') return null;
     for (const p of raiz.querySelectorAll('p.text-sm.text-gray-700.mt-1')) {
       const spans = p.querySelectorAll('span');
       for (let i = 0; i < spans.length; i += 1) {
@@ -134,7 +139,7 @@
   function titulosComAlerta() {
     const lista = window.__TITULOS_ABERTOS__;
     if (!Array.isArray(lista)) return null;
-    const scpc = scpcDaPagina();
+    const scpc = scpcDaPagina(document);
     if (!scpc) return null;
     const vistos = new Set();
     return lista.filter((t) => {

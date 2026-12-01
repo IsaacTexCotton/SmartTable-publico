@@ -1053,18 +1053,53 @@
     return true;
   }
 
+  // O observer do body vê TODA mudança de DOM da página, a maioria alheia a este módulo. Ele só AGENDA a conferência (uma por quadro, como nos Módulos
+  // 34, 35 e 46, v1.137.2): 300 mudanças alheias faziam 300 conferências (602 getElementById, 300 querySelector e 300 timers); agora uma por quadro.
+  // O quadro tem uma reserva por tempo: aba escondida não roda requestAnimationFrame, e sem a reserva a conferência pendente nunca mais seria
+  // agendada (a flag ficaria presa) enquanto a aba não voltasse a ficar visível.
+  const RESERVA_DO_QUADRO_MS = 250;
+  const ESPERA_SEM_QUADRO_MS = 16;
+  let conferenciaAgendada = false;
+
+  function agendarQuadro(funcao) {
+    let feito = false;
+    let reserva = null;
+    const rodar = () => {
+      if (feito) return;
+      feito = true;
+      if (reserva !== null) window.clearTimeout(reserva);
+      funcao();
+    };
+    if (typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(rodar);
+      reserva = window.setTimeout(rodar, RESERVA_DO_QUADRO_MS);
+    } else {
+      window.setTimeout(rodar, ESPERA_SEM_QUADRO_MS);
+    }
+  }
+
+  /** O que o observer fazia a cada mudança, agora uma vez por quadro. */
+  function conferirInstalacao() {
+    const referencia = referenciaDaTabela();
+    if (!referencia) return;
+    const barra = document.getElementById(CONFIG.ID_BARRA);
+    // Só reconstrói/reancora a barra quando o nó de referência mudou ou o CRM removeu a interface. A disponibilidade é
+    // recalculada com debounce.
+    if (!barra?.isConnected || barra.nextElementSibling !== referencia) instalarBotao();
+    agendarAtualizacaoDisponibilidade();
+  }
+
   function observarInstalacao() {
     instalarBotao();
     if (observerInstalacao || !document.body) return;
 
     observerInstalacao = new MutationObserver(() => {
-      const referencia = referenciaDaTabela();
-      if (!referencia) return;
-      const barra = document.getElementById(CONFIG.ID_BARRA);
-      // Só reconstrói/reancora a barra quando o nó de referência mudou ou o CRM removeu a interface. A disponibilidade é
-      // recalculada com debounce.
-      if (!barra?.isConnected || barra.nextElementSibling !== referencia) instalarBotao();
-      agendarAtualizacaoDisponibilidade();
+      if (conferenciaAgendada) return; // já há uma conferência a caminho neste quadro: mais mutações não somam trabalho
+      conferenciaAgendada = true;
+      agendarQuadro(() => {
+        conferenciaAgendada = false;
+        conferirInstalacao();
+      });
     });
     observerInstalacao.observe(document.body, { childList: true, subtree: true });
 

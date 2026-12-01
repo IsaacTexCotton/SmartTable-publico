@@ -23,6 +23,9 @@
  *
  * LIMITES CONHECIDOS: duas abas gravando no mesmo instante podem perder um registro (lê e regrava a lista); o buffer do Resource Timing do navegador
  * guarda 250 recursos (as páginas do CRM têm ~30); `long-animation-frame` só existe no Chrome 123+ (sem ele os quadros vêm zerados e o resto funciona).
+ * `quadros_disponiveis` no registro diz se o navegador mede quadros longos: `false` = "zero" NÃO significa "sem quadro longo", e sim "este navegador não mede".
+ * VERIFICADO em 01/12/2026 no Chromium 158 (headless shell): `getEntriesByType('long-animation-frame')` devolve os quadros SEM nenhum observer, e o buffer
+ * guarda no máximo 200 (os primeiros); com ~3 s de página o limite não é alcançado.
  * Depende só do Módulo 0 (e dele apenas o registro do módulo e a contagem). Expõe window.__desempenho.
  * ========================================================================= */
 (function () {
@@ -177,11 +180,20 @@
     };
     const pintura = entradas('paint').find((e) => e.name === 'first-contentful-paint');
     const conexao = window.navigator && window.navigator.connection;
+    // O navegador mede quadros longos? Sem isto, "0 quadros" valeria tanto para "nenhum" quanto para "não sei medir".
+    let quadrosSuportados = false;
+    try {
+      const tipos = window.PerformanceObserver && window.PerformanceObserver.supportedEntryTypes;
+      quadrosSuportados = Array.isArray(tipos) && tipos.includes('long-animation-frame');
+    } catch (_) {
+      quadrosSuportados = false;
+    }
     return {
       navegacao: entradas('navigation')[0] ?? null,
       pinturaMs: pintura ? pintura.startTime : null,
       recursos: entradas('resource'),
       quadros: entradas('long-animation-frame'),
+      quadrosSuportados,
       agoraMs: p.now(),
       memoriaMb: p.memory ? p.memory.usedJSHeapSize / 1048576 : null,
       rttMs: conexao ? conexao.rtt : null,
@@ -209,6 +221,7 @@
       navegacao,
       rede,
       quadros,
+      quadros_disponiveis: typeof fonte.quadrosSuportados === 'boolean' ? fonte.quadrosSuportados : null, // null = quem chamou não informou
       armazenamento: resumirArmazenamento(window.localStorage),
       memoria_js_mb: arredondar(fonte.memoriaMb),
       rtt_ms: arredondar(fonte.rttMs),

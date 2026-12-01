@@ -24,6 +24,15 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.143.1', data: '01/12/2026',
+      mudancas: [
+        'O botão "Preparar 2ª via" passou a conferir a página uma vez por quadro em vez de a cada mudança do CRM (medido: 300 mudanças faziam 300 conferências, agora cerca de 80). Menos trabalho em computador lento; o botão continua aparecendo e voltando se o CRM o remover.',
+        'Gravador de desempenho (console): o registro agora diz se o navegador mede quadros longos (campo quadros_disponiveis). "0 quadros" só quer dizer "nenhum" quando ele mede.',
+        'O Guia (Shift+Alt+I) passou a descrever a regra atual do "Verificar no banco": cliente de cartório (SCPC "n") com título vencido há 10 dias ou mais que continua em COBRANCA.',
+        'Verificar no banco: se a aba de outro cliente fechar durante a classificação do Alt+U, o SmartTable não aplica a ela o SCPC da página que está aberta; sem leitura, o cliente fica sem a marca em vez de ganhar uma errada.',
+      ],
+    },
+    {
       versao: '1.143.0', data: '01/12/2026',
       mudancas: [
         'O aviso "Verificar no banco" mudou de regra: agora lembra dos títulos de clientes de cartório (SCPC "n") vencidos há 10 dias ou mais que continuam na posição COBRANÇA. Antes seguia a regra do CRM (mais de 15 dias, fora de algumas posições).',
