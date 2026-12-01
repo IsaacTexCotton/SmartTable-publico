@@ -907,10 +907,6 @@
     'Busca Rápida',
     'Lembretes de Bloqueio',
     'Meta Semanal',
-    'Contatos do Google',
-    'API Google Contacts',
-    'Contatos do Google: Lista',
-    'Corretor de CSV',
     'Catálogo de Mensagens',
     'Cenários da Prévia',
     'Editor de Mensagens',
@@ -1014,6 +1010,34 @@
   // CRM (confirmação, upsell de grupo, senha) e do toast z-70 dele. Botões fixos
   // (gatilho do progresso, botão Alerta) NÃO usam esta camada.
   const Z_INDEX_POPUP = 55;
+
+  /**
+   * LIMPEZA ÚNICA dos dados dos Contatos do Google (v1.145.0), que saíram do SmartTable: apaga, uma vez por navegador, o banco dos contatos importados do CSV
+   * (IndexedDB `smarttable_contatos_google`) e as chaves do `localStorage` que aqueles módulos guardavam (metadados e modo da importação, índice de telefones e o
+   * Client ID do Google). Decisão do usuário, 01/12/2026. Nada é enviado nem registrado. O token do Google nunca foi guardado (só em memória). A marca só é
+   * gravada depois de o banco ser apagado (se outra aba o mantiver aberto, tenta de novo na próxima carga). Pode ser removida numa versão futura.
+   */
+  const MARCA_LIMPEZA_CONTATOS_GOOGLE = 'smarttable_limpeza_contatos_google_v1';
+  function limparResiduosDosContatosDoGoogle() {
+    try {
+      if (localStorage.getItem(MARCA_LIMPEZA_CONTATOS_GOOGLE)) return;
+      ['smarttable_contatos_google_meta_v1', 'smarttable_contatos_google_modo_v1', 'smarttable_google_contacts_client_id_v1'].forEach((chave) => localStorage.removeItem(chave));
+      const indices = [];
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const chave = localStorage.key(i);
+        if (chave && chave.startsWith('smarttable_phone_index_v1__')) indices.push(chave);
+      }
+      indices.forEach((chave) => localStorage.removeItem(chave));
+      const marcar = () => { try { localStorage.setItem(MARCA_LIMPEZA_CONTATOS_GOOGLE, '1'); } catch (_) { /* sem espaço: tenta de novo na próxima carga */ } };
+      // Sem IndexedDB (navegador sem suporte) não pode ter banco antigo: nada a apagar e nenhuma marca a gravar.
+      if (typeof window.indexedDB === 'undefined' || typeof window.indexedDB.deleteDatabase !== 'function') return;
+      const pedido = window.indexedDB.deleteDatabase('smarttable_contatos_google');
+      pedido.onsuccess = marcar; // erro ou bloqueio: sem marca, a próxima carga repete
+    } catch (_) {
+      /* armazenamento indisponível: nada a limpar */
+    }
+  }
+  limparResiduosDosContatosDoGoogle();
 
   window.__smartTableUtil = {
     Z_INDEX_POPUP,

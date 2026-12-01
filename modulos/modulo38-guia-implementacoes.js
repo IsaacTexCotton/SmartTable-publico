@@ -106,7 +106,7 @@
     },
     {
       nome: 'Perfil e contatos',
-      resumo: 'Informações do responsável financeiro e integração com contatos.',
+      resumo: 'Informações do responsável financeiro e nome padronizado do contato.',
       itens: [
         {
           titulo: 'Informações de Contato', atalho: 'No perfil do cliente',
@@ -118,16 +118,6 @@
           resumo: 'Prepara um nome consistente para WhatsApp e Google Contacts.',
           detalhes: 'O nome é montado a partir das informações disponíveis do responsável financeiro. A regra remove o CNPJ completo e sufixos societários finais, preservando a raiz empresarial para identificação.'
         },
-        {
-          titulo: 'Contatos do Google por CSV', atalho: 'Alt+J',
-          resumo: 'Importa um CSV exportado e confere contatos da lista.',
-          detalhes: 'O checkup identifica contatos ausentes, diferenças e falhas de leitura. Também permite preparar um CSV de novos contatos com os dados disponíveis do responsável financeiro; os dados precisam ser conferidos antes de salvar no CRM ou no Google.'
-        },
-        {
-          titulo: 'Sincronização direta com Google Contacts', atalho: 'Pelo painel de contatos',
-          resumo: 'Prepara correções de nome e celular com prévia antes de gravar.',
-          detalhes: 'Exige configuração OAuth e acesso à People API. Só grava os campos selecionados após confirmação explícita, cria backup JSON antes de alterações e permite desfazer enquanto a versão do contato não tiver mudado. Contatos ambíguos, conflitos e falhas de autorização interrompem a gravação.'
-        }
       ]
     },
     {

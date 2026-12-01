@@ -107,7 +107,6 @@
     TECLA_CARTEIRA: 'KeyM',
     TECLA_PROMESSA_RAPIDA: 'KeyN',
     TECLA_LEMBRETES_BLOQUEIO: 'KeyE',
-    TECLA_CONTATOS_GOOGLE: 'KeyJ',
     TECLA_EDITOR_MENSAGENS: 'KeyX',
     TECLA_IMPLEMENTACOES: 'KeyI',
     // Tetos de segurança: o Alt+A espera o SINAL real (caixa de observações
@@ -148,7 +147,6 @@
     { tecla: 'Alt+D', descricao: 'Quanto entrou na semana (sáb a sex), Isaac e Bianca' },
     { tecla: 'Alt+M', descricao: 'Carteira: vencido, aging, tendência, cura e resultado do período' },
     { tecla: 'Alt+E', descricao: 'Regras de lembrete de bloqueio (só avisa, não bloqueia nada)' },
-    { tecla: 'Alt+J', descricao: 'Contatos do Google: carregar o CSV exportado; ao abrir um cliente, sugere o nome e o celular do responsável financeiro pela raiz do CNPJ (você confere e salva no CRM)' },
     { tecla: 'Alt+X', descricao: 'Mensagens do Alt+A: ver os textos, editar como rascunho, ver a prévia da mensagem completa, publicar, ver o histórico e voltar a uma versão' },
     { tecla: 'Alt+O', descricao: 'Abrir/fechar as configurações (interruptores)' },
     { tecla: 'Shift+Alt+P', descricao: 'Plano de regularização do grupo do cliente: situação de cada título, valor devido por data e cronograma de datas-limite (só lê, não grava no CRM)' },
@@ -578,16 +576,6 @@
     editor.alternarPainel();
   }
 
-  function alternarContatosGoogle() {
-    const painel = window.__contatosGoogle;
-    if (!painel || typeof painel.alternarPainel !== 'function') {
-      console.warn('[Atalhos] O Módulo 28 (contatos do Google) não carregou -- Alt+J sem efeito.');
-      window.__smartTableUtil?.toast?.('Contatos do Google não carregou (veja o console).');
-      return;
-    }
-    painel.alternarPainel();
-  }
-
   function alternarPainelConfiguracoes() {
     const painel = window.__painelConfiguracoes;
     if (!painel || typeof painel.alternarPainel !== 'function') {
@@ -889,14 +877,6 @@
         return;
       }
 
-      // Mesma exceção pro Alt+J: o painel dos contatos tem o seletor de arquivo (um INPUT) e
-      // com o foco nele estaDigitando() barraria o próprio toggle. Só FECHA.
-      if (e.code === CONFIG_ATALHOS.TECLA_CONTATOS_GOOGLE && window.__contatosGoogle?.estaAberto?.()) {
-        e.preventDefault();
-        window.__contatosGoogle.fecharPainel();
-        return;
-      }
-
       // Mesma exceção pro Alt+X: o editor tem campo de busca (e, adiante, de edição), e com o foco neles
       // estaDigitando() barraria o próprio toggle. Só FECHA.
       if (e.code === CONFIG_ATALHOS.TECLA_EDITOR_MENSAGENS && window.__editorMensagens?.estaAberto?.()) {
@@ -963,10 +943,6 @@
         case CONFIG_ATALHOS.TECLA_LEMBRETES_BLOQUEIO:
           e.preventDefault();
           alternarLembretesBloqueio();
-          break;
-        case CONFIG_ATALHOS.TECLA_CONTATOS_GOOGLE:
-          e.preventDefault();
-          alternarContatosGoogle();
           break;
         case CONFIG_ATALHOS.TECLA_EDITOR_MENSAGENS:
           e.preventDefault();

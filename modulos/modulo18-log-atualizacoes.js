@@ -27,6 +27,14 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.145.0', data: '01/12/2026',
+      mudancas: [
+        'Removidos os Contatos do Google, a pedido: o Alt+J (carregar o CSV exportado e sugerir o responsável financeiro), o botão "Contatos do Google" da lista de clientes (checkup e CSV de novos contatos), o corretor de CSV e a sincronização direta com a People API do Google. O Alt+J deixa de existir.',
+        'Os dados que isso guardava no navegador (contatos importados, ajustes e o Client ID do Google) são apagados sozinhos, uma vez, na próxima vez que o CRM abrir. Nada é enviado para fora.',
+        'A Busca rápida por celular (Alt+B), o Celular no Systêxtil e o botão "Nome padronizado" do perfil continuam funcionando; a validação de celular que eles usavam passou para o núcleo do SmartTable.',
+      ],
+    },
+    {
       versao: '1.144.3', data: '01/12/2026',
       mudancas: [
         'Retorno rápido (perfil do cliente): o ícone do WhatsApp ao lado do "Celular" só aparece para celular de verdade. Antes um telefone fixo escrito no campo Celular também ganhava o link (e abria uma conversa que não existe). Celular antigo de 10 dígitos continua com link, com o 9 na frente.',

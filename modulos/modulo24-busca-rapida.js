@@ -3,7 +3,7 @@
  * -------------------------------------------------------------------------
  * Busca por nome, CNPJ ou celular. O celular é comparado aos campos usuais
  * do cadastro e ao celular do responsável financeiro, lido da ficha individual
- * pelo leitor já existente no Módulo 29. Até quatro fichas são consultadas em
+ * pelo leitor deste próprio módulo (lerPaginaDoCliente). Até quatro fichas são consultadas em
  * paralelo; falhas são indicadas e nunca viram 'não encontrado' conclusivo.
  *
  * A ponte opcional integracoes/whatsapp-crm-bridge.user.js envia, por clique
@@ -30,7 +30,7 @@
  *
  * Só para depuração: nada de dado de cliente vai para o console (nem o termo).
  * Depende do Módulo 0 (window.__smartTableUtil: lerVariavelDoScript,
- * montarUrlCliente, formatarMoeda). Expõe window.__buscaRapida; o Módulo 4
+ * montarUrlCliente, formatarMoeda, chaveCelularValido). Expõe window.__buscaRapida; o Módulo 4
  * chama e cuida da tecla. Precisa carregar ANTES do Módulo 4.
  * ========================================================================= */
 (function () {
@@ -48,6 +48,7 @@
     // Busca por nome/CNPJ mantém o teto curto; celular também consulta fichas individuais.
     TIMEOUT_MS: 8000,
     TIMEOUT_CELULAR_MS: 60000,
+    TIMEOUT_PAGINA_MS: 15000,
     TEXTO_ZERO: 'Nenhum cliente com dívida encontrado com esses dados.',
     TEXTO_ZERO_CELULAR: 'Nenhum cliente com esse celular encontrado na lista disponível.',
   };
@@ -144,7 +145,7 @@
 
   /**
    * Diagnóstico dos telefones do cadastro preservando a prioridade dos campos desta busca.
-   * A validação estrita reutiliza o Módulo 28; não duplica regras de celular.
+   * A validação estrita é a do Módulo 0 (chaveCelularValido); não duplica regras de celular.
    */
   function diagnosticarCelularDoCliente(cliente) {
     if (!cliente || typeof cliente !== 'object') {
@@ -260,6 +261,62 @@
   }
 
   /**
+   * Lê `__RESPONSAVEL__ = { nome: null|'texto', celular: null|'texto' }` do HTML de uma página de cliente baixada por fetch (formato confirmado no diagnóstico do
+   * usuário em 02/10/2026: objeto JavaScript simples, NÃO JSON). Só aceita esse formato: qualquer outra coisa é erro, nunca um palpite. (Movida do antigo Módulo 28,
+   * v1.145.0, quando os Contatos do Google saíram.)
+   * @returns {{nome: string, celular: string} | {erro: 'sem-variavel'|'formato'}}
+   */
+  function lerResponsavelDoHtml(html) {
+    const texto = String(html ?? '');
+    const m = /__RESPONSAVEL__\s*=\s*\{/.exec(texto);
+    if (!m) return { erro: 'sem-variavel' };
+    const re = /\s*(nome|celular)\s*:\s*(null|'((?:\\.|[^'\\])*)'|"((?:\\.|[^"\\])*)")\s*(,|\})/y;
+    re.lastIndex = m.index + m[0].length;
+    const campos = {};
+    for (;;) {
+      const c = re.exec(texto);
+      if (!c) return { erro: 'formato' };
+      const bruto = c[3] ?? c[4];
+      if (bruto !== undefined && /\\[^\\'"]/.test(bruto)) return { erro: 'formato' };
+      if (c[1] in campos) return { erro: 'formato' };
+      campos[c[1]] = bruto === undefined ? '' : bruto.replace(/\\(['"\\])/g, '$1');
+      if (c[5] === '}') break;
+    }
+    return 'nome' in campos && 'celular' in campos ? { nome: campos.nome, celular: campos.celular } : { erro: 'formato' };
+  }
+
+  /** Endereço da página do cliente (o N de /grupo/N é o `controleCliente`, confirmado no Alt+B). */
+  function enderecoDoCliente(c) {
+    if (c?.controleCliente == null || !c?.cnpj) return null;
+    return `/crm/clientes/grupo/${encodeURIComponent(c.controleCliente)}?cnpj=${encodeURIComponent(c.cnpj)}`;
+  }
+
+  /**
+   * Baixa a página do cliente (somente leitura, mesma origem, 15 s) e lê o responsável. (Movida do antigo Módulo 29, v1.145.0.)
+   * @returns {Promise<{crm: {nome: string, celular: string}} | {erro: 'rede'|'http'|'sem-variavel'|'formato'|'sem-endereco'}>}
+   */
+  async function lerPaginaDoCliente(c, sinalDeFora) {
+    const endereco = enderecoDoCliente(c);
+    if (!endereco) return { erro: 'sem-endereco' };
+    const ctl = new window.AbortController();
+    const aoCancelar = () => ctl.abort();
+    if (sinalDeFora?.aborted) ctl.abort(); // já cancelado antes de começar (o evento "abort" não repete)
+    sinalDeFora?.addEventListener?.('abort', aoCancelar);
+    const relogio = setTimeout(() => ctl.abort(), CONFIG_BUSCA.TIMEOUT_PAGINA_MS);
+    try {
+      const r = await window.fetch(endereco, { credentials: 'same-origin', signal: ctl.signal });
+      if (!r.ok) return { erro: 'http' };
+      const lido = lerResponsavelDoHtml(await r.text());
+      return lido.erro ? { erro: lido.erro } : { crm: lido };
+    } catch {
+      return { erro: 'rede' };
+    } finally {
+      clearTimeout(relogio);
+      sinalDeFora?.removeEventListener?.('abort', aoCancelar);
+    }
+  }
+
+  /**
    * Pesquisa o número na lista atual do CRM, sem depender do filtro textual
    * nativo (que pode não pesquisar telefone). O número não vai para o console.
    */
@@ -271,41 +328,22 @@
     }
 
     try {
-      // Reutiliza primeiro o leitor já existente no Módulo 29.
-      const leitor = window.__contatosGoogleLista?.lerPaginaDoCliente;
-      if (typeof leitor === 'function') {
-        let leitura = await leitor(cliente, sinal);
-        // Uma falha transitória de rede/HTTP pode ser temporária. Faz só uma
-        // nova tentativa, com jitter e respeitando o cancelamento da busca.
-        if (leitura?.erro && ['rede', 'http'].includes(leitura.erro) && !sinal?.aborted) {
-          await new Promise((resolver) => window.setTimeout(resolver, 200 + Math.random() * 300));
-          if (sinal?.aborted) return { celular: '', erro: 'cancelada', cache: false };
-          leitura = await leitor(cliente, sinal);
-        }
-        if (!leitura?.crm) {
-          return {
-            celular: '',
-            erro: sinal?.aborted ? 'cancelada' : (leitura?.erro || 'formato'),
-            cache: false,
-          };
-        }
-        const celular = normalizarCelular(leitura.crm.celular);
-        cacheResponsavel.set(chave, { celular, lidoEm: Date.now() });
-        return { celular, erro: null, cache: false };
+      let leitura = await lerPaginaDoCliente(cliente, sinal);
+      // Uma falha transitória de rede/HTTP pode ser temporária. Faz só uma
+      // nova tentativa, com jitter e respeitando o cancelamento da busca.
+      if (leitura?.erro && ['rede', 'http'].includes(leitura.erro) && !sinal?.aborted) {
+        await new Promise((resolver) => window.setTimeout(resolver, 200 + Math.random() * 300));
+        if (sinal?.aborted) return { celular: '', erro: 'cancelada', cache: false };
+        leitura = await lerPaginaDoCliente(cliente, sinal);
       }
-
-      // Fallback para o leitor do Módulo 28 caso a API do Módulo 29 não esteja exposta.
-      const util = window.__smartTableUtil;
-      const contatos = window.__contatosGoogle;
-      if (!util?.montarUrlCliente || typeof contatos?.lerResponsavelDoHtml !== 'function') {
-        return { celular: '', erro: 'leitor-indisponivel', cache: false };
+      if (!leitura?.crm) {
+        return {
+          celular: '',
+          erro: sinal?.aborted ? 'cancelada' : (leitura?.erro || 'formato'),
+          cache: false,
+        };
       }
-      const url = util.montarUrlCliente(Number(cliente.controleCliente), cliente.cnpj);
-      const resposta = await window.fetch(url, { credentials: 'same-origin', signal: sinal });
-      if (!resposta.ok) return { celular: '', erro: 'http', cache: false };
-      const lido = contatos.lerResponsavelDoHtml(await resposta.text());
-      if (!lido || lido.erro) return { celular: '', erro: lido?.erro || 'formato', cache: false };
-      const celular = normalizarCelular(lido.celular);
+      const celular = normalizarCelular(leitura.crm.celular);
       cacheResponsavel.set(chave, { celular, lidoEm: Date.now() });
       return { celular, erro: null, cache: false };
     } catch (erro) {
@@ -799,6 +837,8 @@
     diagnosticarCelularDoCliente,
     diagnosticarCelularesDoCliente,
     lerCelularResponsavel,
+    lerResponsavelDoHtml,
+    lerPaginaDoCliente,
     contarClientesPorCelular,
     buscarCelularExterno,
     buscarClienteExterno,
