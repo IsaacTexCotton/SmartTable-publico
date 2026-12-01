@@ -840,9 +840,11 @@
     return { cliente, escolhido, fluxo: dadosTitulos.fluxo, prioridade, empresasComVencido, ultimoContatoIso, valorVencido };
   }
 
-  // Só dígitos: compara CNPJ entre fontes com formatação diferente.
+  // Só dígitos, com o zero à esquerda restaurado: compara CNPJ entre fontes com formatação diferente. A tabela do grupo (Módulo 5) mostra o CNPJ de raiz
+  // iniciada em 0 SEM o zero (13 dígitos); sem completar, matriz e filial dessa raiz não se juntavam (v1.143.12). Sem o Módulo 0, só os dígitos.
   function normalizarCnpj(cnpj) {
-    return (cnpj || '').replace(/\D/g, '');
+    const digitos = (cnpj || '').replace(/\D/g, '');
+    return window.__smartTableUtil?.cnpjCompleto?.(digitos) ?? digitos;
   }
 
   // Mais urgente = quem vem primeiro em compararPelaRegua, o MESMO critério da
