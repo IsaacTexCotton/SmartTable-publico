@@ -725,12 +725,14 @@
 
   /**
    * Chaves (número/sequência) dos títulos da aba que a regra "Verificar no banco" (Módulo 44) marca. `null` = não deu para ler (Módulo 44 ou
-   * a lista de títulos ausente): diferente de `[]` (leu e nenhum alerta). A aba virtual da página baixada já traz o resultado pronto.
+   * a lista de títulos ou o SCPC ausentes): diferente de `[]` (leu e nenhum alerta). A aba virtual da página baixada já traz o resultado pronto.
    */
   function lerChavesVerificarBanco(aba) {
     try {
       if (Array.isArray(aba.__verificarBancoChaves)) return aba.__verificarBancoChaves;
-      const chaves = aba.__verificarBanco?.chavesComAlerta?.(aba.__TITULOS_ABERTOS__);
+      // A regra depende do SCPC do cliente: lido da própria aba (raiz explícita; `document` livre seria o da última janela).
+      const scpc = aba.__verificarBanco?.scpcDaPagina?.(aba.document);
+      const chaves = aba.__verificarBanco?.chavesComAlerta?.(aba.__TITULOS_ABERTOS__, scpc);
       return Array.isArray(chaves) ? chaves : null;
     } catch (erro) {
       return null;
@@ -1420,8 +1422,8 @@
       __contextoAdicional: contexto.__contextoAdicional,
       __contextoAdicionalDebug: contexto.__contextoAdicionalDebug,
       __alertaGrupo: { empresasComVencido },
-      // Mesma regra do Módulo 44 sobre os títulos CRUS da página (a simulação do Módulo 1 não traz posicaoCodigo nem sitCobrancaCodigo).
-      __verificarBancoChaves: window.__verificarBanco?.chavesComAlerta?.(titulos) ?? null,
+      // Mesma regra do Módulo 44 sobre os títulos CRUS da página (a simulação do Módulo 1 não traz posicaoDescricao nem sitCobrancaCodigo), com o SCPC dela.
+      __verificarBancoChaves: window.__verificarBanco?.chavesComAlerta?.(titulos, lerScpcDaPagina(doc)) ?? null,
     };
   }
 

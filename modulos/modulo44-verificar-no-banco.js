@@ -8,10 +8,11 @@
  * alerta sumir e voltar, avisa de novo); o texto vai para a ÁREA DE TRANSFERÊNCIA e o usuário cola no "Registrar Contato" (nada é preenchido
  * nem gravado no CRM por este módulo). Texto e desenho aprovados pelo usuário em 23/11/2026.
  *
- * A REGRA DO ALERTA é a do próprio CRM, lida no código dele (diagnóstico censurado do usuário, 23/11/2026; ver docs/recursos/verificar-no-banco.md):
- *   quitado (`__pago`) não alerta; `diasAtraso` > 15; precisa de `sitCobrancaCodigo`; sem `posicaoCodigo` ALERTA; com posição, alerta quando o
- *   código NÃO está em [2, 3, 5, 6, 9, 10, 11, 12, 13]. Como as constantes são do CRM e podem mudar, o aviso confere o resultado contra os
- *   ícones da tela (quando a tabela está desenhada) e diz se divergirem.
+ * A REGRA DO ALERTA (decisão do usuário, 01/12/2026, SUBSTITUI a que espelhava o `precisaAlerta` do CRM; ver docs/recursos/verificar-no-banco.md):
+ *   cliente de CARTÓRIO (SCPC "n" da página, o mesmo critério do Módulo 45) com título aberto (`!__pago`), `diasAtraso` >= 10, com `sitCobrancaCodigo`
+ *   e que CONTINUA na posição COBRANCA (`posicaoDescricao`). Título sem posição, em CARTORIO, PROTESTO ou NAO PROTESTAR não alerta; cliente com SCPC "s"
+ *   não alerta nenhum título; SCPC ilegível = leitura impossível (`null`, nunca "nenhum alerta"). Como a regra deixou de ser a do CRM, a conferência
+ *   com os ícones `span.titulo-alerta` da tela foi retirada.
  *
  * PADRÃO NATIVO: o aviso e o formulário usam só classes que existem no HTML/CSS reais do CRM (as fixtures de tests/fixtures/); o formulário
  * é o modal do "Registrar Contato" (botões de resultado, textarea e botão amarelo de salvar são os dele). `tests/verificar-no-banco.test.js`
@@ -31,9 +32,9 @@
     CHAVE_STORAGE: 'smarttable_verificar_banco_v1',
     ID_AVISO: 'smarttable-aviso-verificar-banco',
     ID_FORMULARIO: 'smarttable-formulario-verificar-banco',
-    // Regra do CRM (ver o cabeçalho): copiada do código dele, não inventada.
-    DIAS_PARA_ALERTA: 15,
-    POSICOES_SEM_ALERTA: Object.freeze([2, 3, 5, 6, 9, 10, 11, 12, 13]),
+    // Regra do usuário (ver o cabeçalho). `posicaoDescricao` COBRANCA é fato confirmado (docs/crm-e-armadilhas.md); o código numérico dela não é.
+    DIAS_PARA_ALERTA: 10, // vale a partir de (>=) este atraso
+    POSICAO_COBRANCA: 'COBRANCA',
     Z_INDEX_POPUP: window.__smartTableUtil?.Z_INDEX_POPUP,
   });
 
@@ -86,14 +87,36 @@
   /* ---------------------------------------------------------------------
    * REGRA DO ALERTA (a do CRM) E IDENTIDADE DO TÍTULO
    * --------------------------------------------------------------------- */
-  /** Espelho de `precisaAlerta(row)` do CRM. Não lança: dado estranho = sem alerta. */
-  function precisaAlerta(titulo) {
+  /** SCPC da página ("s" ou "n", minúsculo): a MESMA leitura do Módulo 1 (obterValorScpc) e do Módulo 5. `null` = não achou ou valor inesperado. */
+  function scpcDaPagina(raiz = document) {
+    for (const p of raiz.querySelectorAll('p.text-sm.text-gray-700.mt-1')) {
+      const spans = p.querySelectorAll('span');
+      for (let i = 0; i < spans.length; i += 1) {
+        if ((spans[i].textContent || '').trim().toUpperCase() === 'SCPC:' && spans[i + 1]) {
+          const valor = (spans[i + 1].textContent || '').trim().toLowerCase();
+          return valor === 's' || valor === 'n' ? valor : null;
+        }
+      }
+    }
+    return null;
+  }
+
+  const normalizarScpc = (scpc) => {
+    const v = String(scpc ?? '').trim().toLowerCase();
+    return v === 's' || v === 'n' ? v : null;
+  };
+
+  /** A regra do título (sem o SCPC, que é do cliente). Não lança: dado estranho = sem alerta. */
+  function tituloEmCobrancaHaDezDias(titulo) {
     if (!titulo || typeof titulo !== 'object' || titulo.__pago) return false;
-    if (!(titulo.diasAtraso > CONFIG.DIAS_PARA_ALERTA)) return false;
+    if (!(titulo.diasAtraso >= CONFIG.DIAS_PARA_ALERTA)) return false;
     if (!titulo.sitCobrancaCodigo) return false;
-    const posicao = titulo.posicaoCodigo;
-    if (posicao === null || posicao === undefined) return true; // o comentário do CRM diz o contrário, mas o código dele dá alerta
-    return CONFIG.POSICOES_SEM_ALERTA.indexOf(Number(posicao)) === -1;
+    return String(titulo.posicaoDescricao ?? '').trim().toUpperCase() === CONFIG.POSICAO_COBRANCA;
+  }
+
+  /** O título alerta: cliente de cartório (SCPC "n") + a regra do título. Não lança: dado estranho = sem alerta. */
+  function precisaAlerta(titulo, scpc) {
+    return normalizarScpc(scpc) === 'n' && tituloEmCobrancaHaDezDias(titulo);
   }
 
   const textoSimples = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
@@ -104,13 +127,18 @@
   const cnpjCompleto = (v) => window.__smartTableUtil?.cnpjCompleto?.(v) ?? String(v ?? '').replace(/\D/g, '');
   const chaveDoCliente = () => cnpjCompleto(cnpjDaPagina());
 
-  /** Os títulos com alerta da página aberta (sem repetidos), do mais atrasado para o menos. `null` se a página não trouxe a lista. */
+  /**
+   * Os títulos com alerta da página aberta (sem repetidos), do mais atrasado para o menos. `null` se a página não trouxe a lista OU o SCPC não
+   * pôde ser lido (leitura impossível; diferente de `[]`, que é "leu e nenhum alerta"). SCPC "s" = `[]`.
+   */
   function titulosComAlerta() {
     const lista = window.__TITULOS_ABERTOS__;
     if (!Array.isArray(lista)) return null;
+    const scpc = scpcDaPagina();
+    if (!scpc) return null;
     const vistos = new Set();
     return lista.filter((t) => {
-      if (!precisaAlerta(t)) return false;
+      if (!precisaAlerta(t, scpc)) return false;
       const k = chaveDoTitulo(t);
       if (vistos.has(k)) return false;
       vistos.add(k);
@@ -168,14 +196,17 @@
   }
 
   /**
-   * Para o progresso da fila (Módulos 7 e 11): as chaves (número/sequência, sem repetidas) dos títulos de uma lista qualquer que a regra do CRM
-   * marca com o alerta. Pura: não lê a página aberta nem o registro. Lista que não é lista = `null` (leitura impossível, diferente de "nenhum").
+   * Para o progresso da fila (Módulos 7 e 11): as chaves (número/sequência, sem repetidas) dos títulos de uma lista qualquer que a regra marca, dado o
+   * SCPC do cliente ("n"/"s", em qualquer caixa). Pura: não lê a página aberta nem o registro. Lista que não é lista, ou SCPC que não é "n" nem "s" =
+   * `null` (leitura impossível, diferente de "nenhum"). SCPC "s" = `[]`.
    */
-  function chavesComAlerta(lista) {
+  function chavesComAlerta(lista, scpc) {
     if (!Array.isArray(lista)) return null;
+    const cliente = normalizarScpc(scpc);
+    if (!cliente) return null;
     const chaves = [];
     lista.forEach((t) => {
-      if (!precisaAlerta(t)) return;
+      if (!precisaAlerta(t, cliente)) return;
       const k = chaveDoTitulo(t);
       if (!chaves.includes(k)) chaves.push(k);
     });
@@ -276,17 +307,6 @@
   let focoAnterior = null;
   let notaDoAviso = '';
 
-  /** Quantos ícones o CRM desenhou x quantos a regra achou. Só compara com a tabela inteira desenhada; senão `null` (não dá para saber). */
-  function conferirComATela() {
-    const lista = window.__TITULOS_ABERTOS__;
-    if (!Array.isArray(lista) || lista.length === 0) return null;
-    const linhas = document.querySelectorAll('#tabela-titulos-ds tbody tr.st-row');
-    if (linhas.length !== lista.length) return null;
-    const tela = document.querySelectorAll('#tabela-titulos-ds tbody .titulo-alerta').length;
-    const calculado = (titulosComAlerta() || []).length;
-    return { tela, calculado, confere: tela === calculado };
-  }
-
   /* ---------------------------------------------------------------------
    * AVISO (ao abrir o cliente)
    * --------------------------------------------------------------------- */
@@ -301,7 +321,7 @@
       document.body.appendChild(avisoEl);
     }
     const titulo = no('h3', CLASSES.titulo, lista.length ? `Verificar no banco (${lista.length})` : 'Verificar no banco');
-    const subtitulo = no('p', CLASSES.subtitulo, lista.length ? `Estes títulos estão vencidos há mais de ${CONFIG.DIAS_PARA_ALERTA} dias, sem negativação, cartório ou protesto.` : '');
+    const subtitulo = no('p', CLASSES.subtitulo, lista.length ? `Estes títulos estão vencidos há ${CONFIG.DIAS_PARA_ALERTA} dias ou mais, sem negativação, cartório ou protesto.` : '');
     const topo = no('div', CLASSES.topo, null, [no('div', CLASSES.topoEsquerda, null, [no('div', CLASSES.iconeCaixa, null, [icone(CLASSES.icone, CAMINHO_AVISO)]), no('div', null, null, [titulo, subtitulo])])]);
     const linhas = lista.map((t) => {
       const botao = no('button', CLASSES.botaoDoCartao, 'Registrar');
@@ -323,12 +343,6 @@
       const nota = no('div', CLASSES.nota, null, [no('p', CLASSES.notaTexto, notaDoAviso)]);
       nota.dataset.nota = 'copiado';
       filhos.push(nota);
-    }
-    const conf = conferirComATela();
-    if (conf && !conf.confere) {
-      const dif = no('div', CLASSES.nota, null, [no('p', CLASSES.notaTexto, `A regra do CRM pode ter mudado: o SmartTable achou ${conf.calculado} título(s) com alerta e a tela mostra ${conf.tela}.`)]);
-      dif.dataset.nota = 'divergencia';
-      filhos.push(dif);
     }
     const corpo = no('div', CLASSES.corpo, null, filhos);
     const depois = no('button', CLASSES.botaoSecundario, lista.length ? 'Lembrar depois' : 'Fechar');
@@ -492,12 +506,12 @@
     CLASSES,
     RESULTADOS,
     precisaAlerta,
+    scpcDaPagina,
     titulosComAlerta,
     chavesComAlerta,
     clienteVerificado,
     pendentes,
     montarTexto,
-    conferirComATela,
     abrirFormulario,
     fecharFormulario,
     renderAviso,

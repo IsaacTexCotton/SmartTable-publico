@@ -24,6 +24,14 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.143.0', data: '01/12/2026',
+      mudancas: [
+        'O aviso "Verificar no banco" mudou de regra: agora lembra dos títulos de clientes de cartório (SCPC "n") vencidos há 10 dias ou mais que continuam na posição COBRANÇA. Antes seguia a regra do CRM (mais de 15 dias, fora de algumas posições).',
+        'Cliente que não é de cartório (SCPC "s") deixa de aparecer no aviso e no grupo "Verificar no banco" do Progresso da fila. O que já tinha sido verificado nesses clientes sai do registro quando o cliente é aberto; se o título voltar a cair na regra, o aviso volta.',
+        'Foi retirada a nota "A regra do CRM pode ter mudado", porque a regra deixou de ser a do ícone do CRM. O grupo do Progresso da fila já gravado hoje só muda na próxima classificação completa do dia (Shift+Alt+U refaz).',
+      ],
+    },
+    {
       versao: '1.142.2', data: '27/11/2026',
       mudancas: [
         'Na espera entre uma emissão e outra, a linha do título mostra quanto falta (por exemplo, "Aguardando intervalo (faltam 1 min 35 s)").',
