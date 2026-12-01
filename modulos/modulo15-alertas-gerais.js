@@ -58,11 +58,7 @@
 
   /** 'AAAA-MM-DD' -> Date ao meio-dia local (convenção do projeto), ou null. */
   function dataDeIso(iso) {
-    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso ?? ''));
-    if (!m) return null;
-    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0, 0);
-    // Recusa 2026-02-31 (o Date "corrige" para março).
-    return d.getMonth() === Number(m[2]) - 1 && d.getDate() === Number(m[3]) ? d : null;
+    return window.__smartTableUtil.dataDeIso(iso); // Módulo 0: recusa 2026-02-31 (o Date "corrige" para março)
   }
 
   /** "Hoje", "Amanhã" ou "qua, 30/09". */

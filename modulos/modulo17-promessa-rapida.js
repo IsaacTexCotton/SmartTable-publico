@@ -149,12 +149,7 @@
 
   const hojeIso = (agora = new Date()) => window.__smartTableUtil.dataIso(agora);
 
-  function dataDeIso(iso) {
-    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso ?? ''));
-    if (!m) return null;
-    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0, 0);
-    return d.getMonth() === Number(m[2]) - 1 && d.getDate() === Number(m[3]) ? d : null;
-  }
+  const dataDeIso = (iso) => window.__smartTableUtil.dataDeIso(iso); // Módulo 0
   const isoMaisDias = (iso, dias) => { const d = dataDeIso(iso); d.setDate(d.getDate() + dias); return hojeIso(d); };
   const dataBr = (iso) => { const [a, m, d] = iso.split('-'); return `${d}/${m}/${a}`; };
   const dataCurta = (iso) => window.__smartTableUtil.dataCurtaDeIso(iso);
@@ -187,7 +182,7 @@
   /* ---------------------------------------------------------------------
    * 1b. REGRA DO CARTÓRIO (ver o cabeçalho): dados do Módulo 1 da própria página
    * --------------------------------------------------------------------- */
-  const ehNaoProtestar = (posicao) => /NAO\s+PROTESTAR/.test(String(posicao ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase());
+  const ehNaoProtestar = (posicao) => /NAO\s+PROTESTAR/.test(window.__smartTableUtil.semAcento(posicao, { caixa: 'maiuscula' }));
   const isoDeData = (d) => (d instanceof Date && !Number.isNaN(d.getTime()) ? hojeIso(d) : null);
 
   /** O que o Módulo 1 sabe desta página (títulos com situação e prazos), ou null sem ele. */
@@ -351,7 +346,7 @@
       const chave = ehNaoProtestar(registro.posicao) ? 'SEM_PROTESTO' : registro.situacaoKey;
       if (ROTULO_DA_SITUACAO[chave]) return { rotulo: ROTULO_DA_SITUACAO[chave], chave: CHAVE_DA_SITUACAO[chave] };
     }
-    const posicao = String(t.situacao ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+    const posicao = window.__smartTableUtil.semAcento(t.situacao, { caixa: 'maiuscula' });
     const rotulo = ROTULO_POR_POSICAO[posicao];
     if (rotulo) return { rotulo, chave: posicao === 'CARTORIO' || posicao === 'PROTESTO' ? 'EM_CARTORIO' : 'EM_ATRASO' };
     return { rotulo: t.situacao || '', chave: null };

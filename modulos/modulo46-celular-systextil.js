@@ -16,7 +16,7 @@
  * do celular (campo de 4 dígitos, "00" + DDD).
  *
  * Só lê a página. Nada é gravado no CRM. O número nunca vai para log, console nem armazenamento daqui:
- * só no evento do clique. Carga: depois dos Módulos 0, 28 (chaveDoCelular) e 43 (âncora do botão).
+ * só no evento do clique. Carga: depois dos Módulos 0 (chaveDoCelular, celularMovelCompleto) e 43 (âncora do botão).
  * Expõe window.__celularSystextil.
  * ========================================================================= */
 (function () {
@@ -78,17 +78,8 @@
    * --------------------------------------------------------------------- */
   const SEM_VALOR = /n[ãa]o cadastrado|n[ãa]o informado/i;
 
-  /**
-   * CNPJ da URL da página do cliente (14 caracteres; a raiz pode ser alfanumérica). '' fora da tela do cliente.
-   * O CRM mostra o CNPJ de raiz iniciada em 0 SEM o zero (12 ou 13 dígitos, só números; ver cnpjCompleto no Módulo 0): completa com zeros à esquerda.
-   */
-  function cnpjDaPagina() {
-    let bruto = '';
-    try { bruto = new URLSearchParams(window.location.search).get('cnpj') || ''; } catch (_) { return ''; }
-    let limpo = String(bruto).replace(/[^0-9A-Za-z]/g, '').toUpperCase();
-    if (/^\d{12,13}$/.test(limpo)) limpo = limpo.padStart(14, '0');
-    return /^[0-9A-Z]{12}[0-9]{2}$/.test(limpo) ? limpo : '';
-  }
+  /** CNPJ da URL da página do cliente (14 caracteres, raiz alfanumérica aceita, zero restaurado em 12 ou 13 dígitos; v1.144.3: vem do Módulo 0). '' fora da tela do cliente. */
+  const cnpjDaPagina = () => window.__smartTableUtil?.cnpjCompletoDaPagina?.() ?? '';
 
   const digitos = (valor) => String(valor ?? '').replace(/\D/g, '');
 
@@ -99,15 +90,7 @@
    * Fixo (começa com 2 a 5) e DDD inválido (primeiro ou segundo dígito 0) não servem. Devolve { ddd, numero, completado } ou null.
    * O `numero` são os 9 dígitos que vão ao campo Celular; o `ddd`, os 2 dígitos que a ponte grava como "00" + DDD.
    */
-  function celularCompleto(valor) {
-    let d = digitos(valor);
-    if ((d.length === 12 || d.length === 13) && d.startsWith('55')) d = d.slice(2);
-    if (d.length !== 10 && d.length !== 11) return null;
-    const ddd = d.slice(0, 2);
-    if (!/^[1-9][1-9]$/.test(ddd)) return null;
-    if (d.length === 11) return d[2] === '9' ? { ddd, numero: d.slice(2), completado: false } : null;
-    return /[6-9]/.test(d[2]) ? { ddd, numero: '9' + d.slice(2), completado: true } : null;
-  }
+  const celularCompleto = (valor) => window.__smartTableUtil?.celularMovelCompleto?.(valor) ?? null; // Módulo 0 (v1.144.3)
 
   /** Só os 9 dígitos do número já completado ('' se o celular não serve). */
   const numeroLocalCompleto = (valor) => celularCompleto(valor)?.numero ?? '';
@@ -154,12 +137,12 @@
   }
 
   /**
-   * Decide se o botão aparece. Estados: 'sem-leitura' (não consegui ler algum dos dois ou falta o Módulo 28),
+   * Decide se o botão aparece. Estados: 'sem-leitura' (não consegui ler algum dos dois ou falta o Módulo 0),
    * 'sem-responsavel' (vazio ou não é celular), 'igual' (mesmo DDD e número) e 'diverge'.
    * Só 'diverge' mostra o botão. Cadastro vazio com responsável completo conta como divergência.
    */
   function avaliar() {
-    const chave = window.__contatosGoogle?.chaveDoCelular;
+    const chave = window.__smartTableUtil?.chaveDoCelular;
     if (typeof chave !== 'function') return { estado: 'sem-leitura' };
     const cadastro = lerCelularCadastro();
     const responsavel = lerCelularResponsavel();

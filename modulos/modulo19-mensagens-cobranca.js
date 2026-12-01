@@ -711,9 +711,8 @@
    * (Módulo 1 os põe em dados.emAcordo); aqui só se decide o que dizer.
    * --------------------------------------------------------------------- */
   function moeda(valor) {
-    // Sem o espaço inseparável do toLocaleString, igual ao texto aprovado
-    // ("R$ 770,49").
-    return (window.__smartTableUtil?.formatarMoeda?.(valor) ?? String(valor)).replace(/\u00a0/g, ' ');
+    // Sem o espaço inseparável do toLocaleString, igual ao texto aprovado ("R$ 770,49").
+    return window.__smartTableUtil?.formatarMoeda?.(valor, { espacoComum: true }) ?? String(valor);
   }
 
   function dataCurtaIso(iso) {
@@ -937,7 +936,7 @@
   const SET_CARGO = new Set(PALAVRAS_DE_CARGO_OU_SETOR);
   const SET_PARENTESCO = new Set(PARENTESCO_NA_PRIMEIRA_PALAVRA);
   const SET_TITULOS = new Set(TITULOS_DE_TRATAMENTO);
-  const semAcentoMinusculo = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const semAcentoMinusculo = (t) => window.__smartTableUtil.semAcento(t); // Módulo 0
   const eCargoOuSetor = (c) => SET_CARGO.has(c) || SET_CARGO.has(c.replace(/s$/, '')) || PREFIXOS_DE_CARGO.some((pre) => c.startsWith(pre));
 
   // Chamado do Alt+S em sequência ("Números diferentes"): a MESMA mensagem da caixa vai também para os outros números do grupo, que

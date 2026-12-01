@@ -156,7 +156,7 @@
       const valor = cliente[campo];
       if (valor === null || valor === undefined || String(valor).trim() === '') continue;
       const bruto = String(valor).trim();
-      const chave = window.__contatosGoogle?.chaveCelularValido?.(bruto) ?? null;
+      const chave = window.__smartTableUtil?.chaveCelularValido?.(bruto) ?? null;
       if (chave) return { camposDisponiveis: camposDisponiveis.length > 0, status: 'valido', campo, valor: bruto, chave };
       if (!primeiroInvalido) primeiroInvalido = { campo, valor: bruto };
     }
@@ -182,7 +182,7 @@
       const valor = cliente[campo];
       if (valor === null || valor === undefined || String(valor).trim() === '') return;
       const bruto = String(valor).trim();
-      const chave = window.__contatosGoogle?.chaveCelularValido?.(bruto) ?? null;
+      const chave = window.__smartTableUtil?.chaveCelularValido?.(bruto) ?? null;
       if (!chave) {
         invalidos.push({ campo, valor: bruto });
         return;
@@ -450,7 +450,7 @@
     }
     if (correspondencia?.fonte) partes.push(`Correspondência: ${correspondencia.fonte}`);
     if (typeof c.diasAtraso === 'number') partes.push(`${c.diasAtraso} dias de atraso`);
-    if (typeof c.dividaVencida === 'number') partes.push((util?.formatarMoeda?.(c.dividaVencida) ?? String(c.dividaVencida)).replace(/ /g, ' '));
+    if (typeof c.dividaVencida === 'number') partes.push((util?.formatarMoeda?.(c.dividaVencida, { espacoComum: true }) ?? String(c.dividaVencida)));
     detalhe.textContent = partes.join(' · ');
     Object.assign(detalhe.style, { fontSize: '12px', color: '#667085', marginTop: '2px' });
 

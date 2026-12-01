@@ -303,6 +303,70 @@
     return svg;
   }
 
+  // ============================================================
+  // CELULAR (v1.144.3): era copiado e divergia entre os Módulos 24, 28, 34, 37 e 46. Escolha de segurança: FIXO NUNCA é celular; o número só vale
+  // com DDD + 9 dígitos começando em 9, ou (formato antigo de 10 dígitos) com 6 a 9 na 3ª posição.
+  // ============================================================
+
+  /** Dígitos do celular como o CRM mostra ("+55 (DD) 9XXXX-XXXX" -> "DD9XXXXXXXX"), sem DDI 55, ramal, rótulo nem 0 de discagem. */
+  function digitosDoCelular(valor) {
+    let texto = String(valor ?? '').normalize('NFKC').trim();
+    // Remove um ramal/extensão explícito no final; não mistura seus dígitos ao celular.
+    texto = texto.replace(/\s*(?:[,;]?\s*(?:ramal|rml|ext(?:\.?|ensão|ensao|ension)?|x|#)\s*[:=.]?\s*\d+)\s*$/iu, '');
+    // Alguns CSVs/relatórios misturam um rótulo ao número (ex.: "Celular 1: +55 ...").
+    texto = texto.replace(/^\s*(?:(?:telefone|tel\.?|celular|whatsapp|whats|m[oó]vel|mobile|phone)\s*(?:n[ºo.]?\s*)?\d*\s*[:=\-]\s*)+/iu, '');
+    let d = texto.replace(/\D/g, '');
+    // DDI 55 antes do telefone nacional (8 ou 9 dígitos do assinante).
+    if (d.length >= 12 && d.startsWith('55')) d = d.slice(2);
+    // Prefixo de discagem nacional: 0 + DDD, ou 0 + código de operadora + DDD.
+    if (d.startsWith('0')) {
+      if (d.length === 13 || d.length === 14) d = d.slice(3);
+      else if (d.length === 11 || d.length === 12) d = d.slice(1);
+    }
+    return d;
+  }
+
+  /** "+55 (DD) 9XXXX-XXXX" (com ou sem máscara) -> "DD9XXXXXXXX"; null se não for celular (DDD + 9 dígitos, o 1º é 9). Estrito: 10 dígitos NUNCA é celular aqui. */
+  function normalizarCelular(valor) {
+    let d = String(valor ?? '').replace(/\D/g, '');
+    if (d.length >= 12 && d.startsWith('55')) d = d.slice(2);
+    return d.length === 11 && d[2] === '9' ? d : null;
+  }
+
+  /**
+   * Chave para dizer se dois celulares são o MESMO número: DDD + os 8 últimos dígitos. O CRM tem celulares de 10 dígitos (sem o 9 da frente) e outras
+   * fontes trazem 11: "(DD) 9999-9999" e "(DD) 99999-9999" são o mesmo. null se não for celular (vazio, fixo de outro tamanho, lixo).
+   */
+  function chaveDoCelular(valor) {
+    const d = digitosDoCelular(valor);
+    if (d.length === 11 && d[2] === '9') return d.slice(0, 2) + d.slice(3);
+    if (d.length === 10) return d;
+    return null;
+  }
+
+  /** Como `chaveDoCelular`, mas só devolve a chave de celular DE VERDADE: 11 dígitos com 9, ou 10 dígitos com 6 a 9 na 3ª posição. Fixo não entra. */
+  function chaveCelularValido(valor) {
+    const d = digitosDoCelular(valor);
+    if (d.length === 11 && d[2] === '9') return chaveDoCelular(d);
+    if (d.length === 10 && /[6-9]/.test(d[2] || '')) return chaveDoCelular(d);
+    return null;
+  }
+
+  /**
+   * O número serve de celular (WhatsApp, Systêxtil)? Aceita, com ou sem 55: DDD + 9 dígitos com o 1º em 9; ou o formato antigo de 10 dígitos com 6 a 9 na 3ª
+   * posição, que ganha o 9 na frente (`completado: true`, decisão do usuário de 25/11/2026). Fixo (2 a 5) e DDD inválido (0 em qualquer posição) não servem.
+   * @returns {{ddd: string, numero: string, completado: boolean} | null} `numero` são os 9 dígitos do assinante.
+   */
+  function celularMovelCompleto(valor) {
+    let d = String(valor ?? '').replace(/\D/g, '');
+    if ((d.length === 12 || d.length === 13) && d.startsWith('55')) d = d.slice(2);
+    if (d.length !== 10 && d.length !== 11) return null;
+    const ddd = d.slice(0, 2);
+    if (!/^[1-9][1-9]$/.test(ddd)) return null;
+    if (d.length === 11) return d[2] === '9' ? { ddd, numero: d.slice(2), completado: false } : null;
+    return /[6-9]/.test(d[2]) ? { ddd, numero: '9' + d.slice(2), completado: true } : null;
+  }
+
   /**
    * Está na tela do cliente? Ela é `/crm/clientes/grupo/{id}?cnpj=...` (fato do CRM, `docs/crm-e-armadilhas.md`). Módulo que só tem o que fazer ali usa isto
    * para NÃO montar observer nem sondagem nas outras telas (v1.143.5). Lê o endereço no carregamento: o CRM troca de tela recarregando a página.
@@ -520,8 +584,39 @@
    * @returns {string}
    */
   function cnpjCompleto(valor) {
-    const digitos = String(valor ?? '').replace(/\D/g, '');
-    return digitos.length === 12 || digitos.length === 13 ? digitos.padStart(14, '0') : digitos;
+    // v1.144.3: mantém LETRAS (CNPJ alfanumérico, raiz com letras): antes elas eram apagadas e o CNPJ encolhia. Só dígitos continuam como sempre; o zero
+    // só é restaurado em número de 12 ou 13 DÍGITOS (o CRM perde o zero da raiz numérica, nunca de uma raiz com letras).
+    const limpo = String(valor ?? '').replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+    return /^\d{12,13}$/.test(limpo) ? limpo.padStart(14, '0') : limpo;
+  }
+
+  /**
+   * Texto sem acento. `caixa`: 'minuscula' (padrão), 'maiuscula' ou 'manter'. Seguro com `null`/`undefined` (devolve ''; antes uma cópia devolvia o texto "undefined"). Era copiada em 8
+   * módulos, uma delas com o intervalo de acentos escrito com caracteres invisíveis (v1.144.3). Para comparar sem diferença de maiúscula, acento e espaços repetidos, junte
+   * o `.replace(/\s+/g, ' ').trim()` no chamador.
+   * @param {unknown} texto
+   * @param {{caixa?: 'minuscula'|'maiuscula'|'manter'}} [opcoes]
+   * @returns {string}
+   */
+  function semAcento(texto, { caixa = 'minuscula' } = {}) {
+    const limpo = String(texto ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    if (caixa === 'maiuscula') return limpo.toUpperCase();
+    return caixa === 'manter' ? limpo : limpo.toLowerCase();
+  }
+
+  /** O parâmetro `cnpj` da URL da página, CRU, do jeito que o CRM apresenta ('' se não houver). É a chave do Módulo 12; não mexa no formato. */
+  function cnpjDaPagina() {
+    try {
+      return new URLSearchParams(window.location.search).get('cnpj') || '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  /** O CNPJ da URL completo e VALIDADO: 14 caracteres (raiz de 12 letras ou números e 2 dígitos finais, em maiúsculas), com o zero restaurado. '' se não servir. */
+  function cnpjCompletoDaPagina() {
+    const limpo = cnpjCompleto(cnpjDaPagina());
+    return /^[0-9A-Z]{12}[0-9]{2}$/.test(limpo) ? limpo : '';
   }
 
   /**
@@ -708,9 +803,28 @@
    * @param {number|null|undefined} valor
    * @returns {string}
    */
-  function formatarMoeda(valor) {
+  /**
+   * "R$ 1.234,56". `espacoComum`: troca o espaço inseparável do `toLocaleString` por espaço comum (o texto das mensagens e os cartões usam "R$ 770,49"; v1.144.3).
+   * Valor que não é número finito vira '--'.
+   * @param {unknown} valor
+   * @param {{espacoComum?: boolean}} [opcoes]
+   */
+  function formatarMoeda(valor, { espacoComum = false } = {}) {
     if (typeof valor !== 'number' || !Number.isFinite(valor)) return '--';
-    return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const texto = valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    return espacoComum ? texto.replace(/[\u00a0\u202f]/g, ' ') : texto;
+  }
+
+  /**
+   * 'AAAA-MM-DD' -> Date ao meio-dia local (convenção do projeto), ou null. VALIDA o dia: 2026-02-31 é null (o Date "corrigiria" para março). Só aceita o texto exato.
+   * @param {unknown} iso
+   * @returns {Date|null}
+   */
+  function dataDeIso(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso ?? ''));
+    if (!m) return null;
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0, 0);
+    return d.getMonth() === Number(m[2]) - 1 && d.getDate() === Number(m[3]) ? d : null;
   }
 
   // ============================================================
@@ -913,6 +1027,10 @@
     montarUrlCliente,
     naPaginaDoCliente,
     criarDiv,
+    normalizarCelular,
+    chaveDoCelular,
+    chaveCelularValido,
+    celularMovelCompleto,
     no,
     icone,
     agendarPorQuadro,
@@ -930,11 +1048,15 @@
     apelidoParaLog,
     numeroDeMoedaBr,
     cnpjCompleto,
+    cnpjDaPagina,
+    cnpjCompletoDaPagina,
+    semAcento,
     lerVariavelDoScript,
     semanaSabadoASexta,
     primeiroNomeDeUsuario,
     filtrosAtivosNaListaDeClientes,
     formatarMoeda,
+    dataDeIso,
     DIAS_AVISO_SUSPENSAO_SCPC_MIN,
     DIAS_AVISO_SUSPENSAO_SCPC_MAX,
     DIAS_ULTIMO_DIA_SUSPENSAO_SCPC,

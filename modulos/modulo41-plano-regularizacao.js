@@ -157,7 +157,7 @@
     };
   }
 
-  const normalizar = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+  const normalizar = (t) => window.__smartTableUtil.semAcento(t, { caixa: 'maiuscula' }); // Módulo 0
 
   // ---------------------------------------------------------------- fase e canal
   const FASES = Object.freeze({

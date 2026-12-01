@@ -645,12 +645,10 @@
         copiar.dataset.valorCopiar = obterTextoCopiavel(rotulo, valor);
         const telefone = obterTextoCopiavel(rotulo, valor);
         let whatsapp = grupo.querySelector('.smt-retorno-acao-whatsapp');
-        const digitos = telefone.replace(/\D/g, '');
-        const numeroWhatsApp = digitos.length === 10 || digitos.length === 11
-          ? '55' + digitos
-          : (digitos.length === 12 || digitos.length === 13) && digitos.startsWith('55')
-            ? digitos
-            : '';
+        // v1.144.3 (escolha de segurança): o link só sai para CELULAR de verdade (Módulo 0). Antes qualquer número de 10 ou 11 dígitos virava link, inclusive
+        // telefone fixo escrito no campo Celular. O formato antigo de 10 dígitos com 6 a 9 na 3ª posição ganha o 9 na frente.
+        const celularWhatsApp = window.__smartTableUtil?.celularMovelCompleto?.(telefone) ?? null;
+        const numeroWhatsApp = celularWhatsApp ? '55' + celularWhatsApp.ddd + celularWhatsApp.numero : '';
         if (rotulo === 'celular' && numeroWhatsApp) {
           if (!whatsapp) {
             whatsapp = elemento('a', 'smt-retorno-icone-acao smt-retorno-acao-whatsapp');

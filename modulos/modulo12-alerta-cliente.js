@@ -86,13 +86,7 @@
   let botaoEl = null;
   let botaoInjetadoNoDom = false;
 
-  function cnpjDaPagina() {
-    try {
-      return new URLSearchParams(location.search).get('cnpj') || '';
-    } catch {
-      return '';
-    }
-  }
+  const cnpjDaPagina = () => window.__smartTableUtil?.cnpjDaPagina?.() ?? ''; // Módulo 0
 
   /* ---------------------------------------------------------------------
    * ARMAZENAMENTO

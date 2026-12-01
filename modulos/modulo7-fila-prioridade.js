@@ -643,7 +643,7 @@
   // Posição PROTESTO (decisão do usuário, 18/11/2026). Palavra inteira, sem acento:
   // não casa com "NAO PROTESTAR" nem com CARTORIO.
   function ehPosicaoProtesto(posicao) {
-    return /(^|[^A-Z])PROTESTO([^A-Z]|$)/.test(String(posicao ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase());
+    return /(^|[^A-Z])PROTESTO([^A-Z]|$)/.test(window.__smartTableUtil.semAcento(posicao, { caixa: 'maiuscula' }));
   }
 
   // Maior atraso entre os títulos NEGATIVADO_SCPC; null se não há nenhum.
@@ -843,8 +843,7 @@
   // Só dígitos, com o zero à esquerda restaurado: compara CNPJ entre fontes com formatação diferente. A tabela do grupo (Módulo 5) mostra o CNPJ de raiz
   // iniciada em 0 SEM o zero (13 dígitos); sem completar, matriz e filial dessa raiz não se juntavam (v1.143.12). Sem o Módulo 0, só os dígitos.
   function normalizarCnpj(cnpj) {
-    const digitos = (cnpj || '').replace(/\D/g, '');
-    return window.__smartTableUtil?.cnpjCompleto?.(digitos) ?? digitos;
+    return window.__smartTableUtil?.cnpjCompleto?.(cnpj) ?? (cnpj || '').replace(/\D/g, '');
   }
 
   // Mais urgente = quem vem primeiro em compararPelaRegua, o MESMO critério da

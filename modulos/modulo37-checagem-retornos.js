@@ -878,11 +878,11 @@
   }
 
 
+  // ESTRITO de propósito (v1.144.3): a Checagem abre a conversa sozinha, então só aceita DDD + 9 dígitos com 9 na frente; não completa o formato antigo de 10 dígitos
+  // (diferente do botão do perfil, no Módulo 34, que completa). normalizarCelular do Módulo 0.
   function normalizarNumeroWhatsApp(valor) {
-    let digitos = String(valor == null ? '' : valor).replace(/\D/g, '');
-    if (digitos.length >= 12 && digitos.startsWith('55')) digitos = digitos.slice(2);
-    if (digitos.length !== 11 || digitos[2] !== '9') return '';
-    return '55' + digitos;
+    const celular = window.__smartTableUtil?.normalizarCelular?.(valor);
+    return celular ? '55' + celular : '';
   }
   function escolherTelefoneWhatsApp(celularResponsavel, celularCliente) {
     const responsavel = normalizarNumeroWhatsApp(celularResponsavel);

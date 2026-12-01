@@ -126,9 +126,7 @@
 
   const textoSimples = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
   const chaveDoTitulo = (t) => `${textoSimples(t?.numeroTitulo)}/${textoSimples(t?.sequencia)}`;
-  const cnpjDaPagina = () => {
-    try { return new URLSearchParams(window.location.search).get('cnpj') || ''; } catch { return ''; }
-  };
+  const cnpjDaPagina = () => window.__smartTableUtil?.cnpjDaPagina?.() ?? ''; // Módulo 0
   const cnpjCompleto = (v) => window.__smartTableUtil?.cnpjCompleto?.(v) ?? String(v ?? '').replace(/\D/g, '');
   const chaveDoCliente = () => cnpjCompleto(cnpjDaPagina());
 
@@ -276,7 +274,7 @@
    * --------------------------------------------------------------------- */
   const money = (v) => {
     const n = Number(v);
-    return (Number.isFinite(n) ? (window.__smartTableUtil?.formatarMoeda?.(n) ?? String(n)) : '—').replace(/ /g, ' ');
+    return Number.isFinite(n) ? (window.__smartTableUtil?.formatarMoeda?.(n, { espacoComum: true }) ?? String(n)) : '—';
   };
 
   /** Elemento com `classe` (as nativas, de CLASSES), texto (textContent), filhos e, só no que classe nenhuma resolve, estilo. */

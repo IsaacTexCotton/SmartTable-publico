@@ -75,9 +75,7 @@
    * IDENTIDADE E LEITURA DA LISTA
    * --------------------------------------------------------------------- */
   const cnpjCompleto = (v) => window.__smartTableUtil?.cnpjCompleto?.(v) ?? String(v ?? '').replace(/\D/g, '');
-  const cnpjDaPagina = () => {
-    try { return new URLSearchParams(window.location.search).get('cnpj') || ''; } catch { return ''; }
-  };
+  const cnpjDaPagina = () => window.__smartTableUtil?.cnpjDaPagina?.() ?? ''; // Módulo 0
   const hojeIso = () => window.__smartTableUtil?.dataIso?.(new Date()) ?? '';
   const temCampo = (linha) => Boolean(linha) && typeof linha === 'object' && linha[CONFIG.CAMPO_DO_CRM] !== undefined;
 

@@ -149,14 +149,12 @@
   /* ---------------------------------------------------------------------
    * FORMATAÇÃO E DOM
    * --------------------------------------------------------------------- */
-  const money = (v) => (window.__smartTableUtil?.formatarMoeda?.(v) ?? String(v)).replace(/ /g, ' ');
+  const money = (v) => window.__smartTableUtil?.formatarMoeda?.(v, { espacoComum: true }) ?? String(v);
   function dataBr(iso) {
     const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso ?? ''));
     return m ? `${m[3]}/${m[2]}/${m[1]}` : '—';
   }
-  const cnpjDaPagina = () => {
-    try { return new URLSearchParams(window.location.search).get('cnpj') || ''; } catch { return ''; }
-  };
+  const cnpjDaPagina = () => window.__smartTableUtil?.cnpjDaPagina?.() ?? ''; // Módulo 0
 
   /** Elemento com `classe` (as nativas, de CLASSES), texto (textContent), filhos e, só no que classe nenhuma resolve, estilo. */
   const no = (tag, classe, texto, filhos, estilo) => window.__smartTableUtil.no(tag, classe, texto, filhos, estilo); // Módulo 0

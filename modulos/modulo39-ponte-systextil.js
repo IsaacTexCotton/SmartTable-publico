@@ -227,7 +227,7 @@
     return /^\d+$/.test(codigo) ? (codigo.replace(/^0+/, '') || '0') : codigo.toUpperCase();
   };
 
-  const semAcento = (texto) => String(texto || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+  const semAcento = (texto) => window.__smartTableUtil.semAcento(texto, { caixa: 'maiuscula' }); // Módulo 0
 
   function lerDataIso(iso) {
     const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso ?? ''));

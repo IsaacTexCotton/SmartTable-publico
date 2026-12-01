@@ -593,13 +593,7 @@
    * --------------------------------------------------------------------- */
   const EVENTO_CONTATO_REGISTRADO = 'smarttable:contato-registrado';
 
-  function cnpjDaPagina() {
-    try {
-      return new URLSearchParams(location.search).get('cnpj') || '';
-    } catch (erro) {
-      return '';
-    }
-  }
+  const cnpjDaPagina = () => window.__smartTableUtil?.cnpjDaPagina?.() ?? ''; // Módulo 0
 
   function hojeIso() {
     const util = window.__smartTableUtil;

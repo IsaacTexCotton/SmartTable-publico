@@ -164,13 +164,7 @@
     ID_ENTRADA: 'smarttable-numeros-diferentes-entrada',
   };
 
-  function cnpjDaPagina() {
-    try {
-      return new URLSearchParams(location.search).get('cnpj') || '';
-    } catch (erro) {
-      return '';
-    }
-  }
+  const cnpjDaPagina = () => window.__smartTableUtil?.cnpjDaPagina?.() ?? ''; // Módulo 0
 
   /**
    * Valida e normaliza um número de WhatsApp digitado pelo operador.
@@ -904,6 +898,14 @@
     // Sem "outra" empresa: pula a etapa, sem abrir aba.
     if (obterQuantidadeEmpresasNoGrupo() <= 1) {
       expor([]); // window.__alertaGrupo tem que existir sempre
+      return;
+    }
+
+    // v1.144.2 (aprovado pelo usuário): se a tabela JÁ tem linhas no DOM (diagnóstico do usuário em 01/12/2026: existe e vem preenchida), lê direto e NÃO troca de
+    // aba. Só conta como lida com ao menos uma linha: tabela vazia ainda não foi preenchida.
+    const tabelaPronta = encontrarTabelaDoGrupo();
+    if (tabelaPronta && tabelaPronta.querySelectorAll('tbody tr').length > 0) {
+      checar();
       return;
     }
 

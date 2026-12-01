@@ -27,6 +27,19 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.144.3', data: '01/12/2026',
+      mudancas: [
+        'Retorno rápido (perfil do cliente): o ícone do WhatsApp ao lado do "Celular" só aparece para celular de verdade. Antes um telefone fixo escrito no campo Celular também ganhava o link (e abria uma conversa que não existe). Celular antigo de 10 dígitos continua com link, com o 9 na frente.',
+        'Organização interna, por segurança: as regras de celular (o que é celular, quando dois números são o mesmo) e do CNPJ da página passaram a existir uma vez só, no Módulo 0, em vez de cópias que se comportavam diferente. O CNPJ alfanumérico (com letras) deixa de perder as letras; as datas inexistentes (31/02) continuam recusadas.',
+      ],
+    },
+    {
+      versao: '1.144.2', data: '01/12/2026',
+      mudancas: [
+        'O SmartTable deixou de trocar a aba da página do cliente para "Grupo" (e voltar) quando a tabela de clientes do grupo já está carregada: lê direto. Se a tabela ainda não estiver preenchida, faz como antes. O resultado (outras razões com vencido) é o mesmo.',
+      ],
+    },
+    {
       versao: '1.144.1', data: '01/12/2026',
       mudancas: [
         'Organização interna, sem mudança no uso: o texto de estilo da Central de Contatos do Google (cerca de 18 KB, que estava no meio do código do painel) passou para constantes no início do módulo, sem alterar uma letra.',

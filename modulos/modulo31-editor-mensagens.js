@@ -137,7 +137,7 @@
   }
 
   /** Sem acento e em minúsculas: a busca não diferencia "Cartório" de "cartorio". */
-  const semAcento = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const semAcento = (t) => window.__smartTableUtil.semAcento(t);
 
   /** Tudo o que a busca enxerga de um texto: título e os textos (em uso, padrão e rascunho) de todas as formas. */
   function indexar(def) {
