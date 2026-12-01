@@ -24,6 +24,13 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.143.11', data: '01/12/2026',
+      mudancas: [
+        'Menos trabalho em segundo plano nas telas do CRM sem a tabela de títulos: o botão do relatório (Alt+R) espera a tabela aparecer conferindo uma vez por quadro, e não a cada mudança da tela. O relatório e o botão funcionam igual.',
+        'Se a régua de prioridade mudar de versão, o Alt+S avisa uma vez no console que a prioridade fica fora da mensagem até ser revisado (antes ela sumia sem aviso). Nada muda enquanto a régua for a atual.',
+      ],
+    },
+    {
       versao: '1.143.10', data: '01/12/2026',
       mudancas: [
         'Organização interna, sem mudança no uso: as funções que montam elementos e ícones dos painéis no padrão do CRM (2ª via, Plano, Verificar no banco, Aviso de suspensão e Celular no Systêxtil) estavam copiadas em 5 módulos e passaram a existir só no Módulo 0.',

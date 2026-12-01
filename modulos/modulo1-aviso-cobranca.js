@@ -2108,7 +2108,12 @@
     function aguardarTabelaEInstalar() {
         if (_observerInstalacao) return; // ja esta observando, nao duplica
 
-        _observerInstalacao = new MutationObserver(() => {
+        // AUTORIZADO pelo usuário (01/12/2026): o callback rodava localizarTabela() (querySelectorAll('table') e leitura do cabeçalho de cada tabela) a CADA
+        // mudança do DOM por até 20 s, também nas telas que nunca terão a tabela (medido: 300 mudanças = 301 varreduras). Agora só AGENDA: várias mudanças no mesmo
+        // quadro viram uma conferência (agendarPorQuadro, Módulo 0). Sem o Módulo 0, confere na hora, como antes.
+        let _conferenciaAgendada = false;
+        const _conferirInstalacao = () => {
+            if (!_observerInstalacao) return; // já desistiu (20 s) ou já instalou
             if (localizarTabela()) {
                 _observerInstalacao.disconnect();
                 _observerInstalacao = null;
@@ -2116,6 +2121,13 @@
                 avisarSeNaoCobrar();
                 vigiarTabelaDoNaoCobrar();
             }
+        };
+        _observerInstalacao = new MutationObserver(() => {
+            const agendar = window.__smartTableUtil?.agendarPorQuadro;
+            if (typeof agendar !== 'function') { _conferirInstalacao(); return; }
+            if (_conferenciaAgendada) return;
+            _conferenciaAgendada = true;
+            agendar(() => { _conferenciaAgendada = false; _conferirInstalacao(); });
         });
         _observerInstalacao.observe(document.body, { childList: true, subtree: true });
 
