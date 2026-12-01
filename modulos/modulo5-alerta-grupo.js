@@ -681,6 +681,48 @@
     return { titulos, scpc, acordos };
   }
 
+  /* ---------------------------------------------------------------------
+   * Leitura reaproveitada das páginas do grupo (SÓ a 2ª via, Módulo 39; v1.143.2)
+   * ---------------------------------------------------------------------
+   * Reabrir "Preparar 2ª via" baixava de novo a página inteira de cada outra razão do grupo (mais a leitura dos acordos). Aqui a leitura de REDE fica
+   * guardada por 60 s, só em memória. Salvaguardas, porque a 2ª via EMITE boleto:
+   *   - só o resultado da leitura (`titulos`, `scpc`, `acordos`) é guardado; "Não cobrar", "fora do relatório" e "em acordo" são calculados A CADA chamada
+   *     por quem usa (um "Não cobrar" marcado no Alerta vale na hora, mesmo dentro dos 60 s);
+   *   - é opt-in: o relatório do grupo (Alt+A, texto da cobrança) continua lendo a página fresca, sempre;
+   *   - só SUCESSO fica guardado (falha ou tempo esgotado apaga a entrada: nada de lista parcial calada); duas chamadas juntas dividem a mesma leitura;
+   *   - no máximo MAXIMO_PAGINAS_LIDAS entradas; `limparPaginasLidas()` esvazia (o Módulo 39 chama ao enviar um lote); recarregar o CRM zera tudo.
+   */
+  const VALIDADE_PAGINA_LIDA_MS = 60 * 1000;
+  const MAXIMO_PAGINAS_LIDAS = 40; // um grupo lido em ordem com mais razões que o limite perderia todas as leituras (a mais antiga sai primeiro)
+  const paginasLidas = new Map(); // url -> { concluidaEm: número|null (leitura em andamento), promessa }
+
+  function podarPaginasLidas(agora = Date.now()) {
+    for (const [url, entrada] of paginasLidas) {
+      if (entrada.concluidaEm !== null && agora - entrada.concluidaEm >= VALIDADE_PAGINA_LIDA_MS) paginasLidas.delete(url);
+    }
+    while (paginasLidas.size > MAXIMO_PAGINAS_LIDAS) paginasLidas.delete(paginasLidas.keys().next().value); // a mais antiga (ordem de inserção)
+  }
+
+  function limparPaginasLidas() {
+    paginasLidas.clear();
+  }
+
+  /** `lerPaginaDaEmpresa` (sem exigir o SCPC, como a 2ª via) com a leitura reaproveitada por 60 s. */
+  function lerPaginaDaEmpresaReaproveitando(url, prazoFinal) {
+    podarPaginasLidas();
+    const guardada = paginasLidas.get(url);
+    if (guardada) return guardada.promessa;
+    const promessa = lerPaginaDaEmpresa(url, prazoFinal, false);
+    const entrada = { concluidaEm: null, promessa };
+    paginasLidas.set(url, entrada);
+    promessa.then(
+      () => { entrada.concluidaEm = Date.now(); },
+      () => { if (paginasLidas.get(url) === entrada) paginasLidas.delete(url); }, // falha nunca fica guardada
+    );
+    podarPaginasLidas();
+    return promessa;
+  }
+
   async function buscarDadosDaEmpresaParaRelatorio(empresa, cnpj, url, hoje, prazoFinal) {
     if (Date.now() >= prazoFinal) throw new Error('O tempo máximo de leitura do grupo foi atingido.');
     const { titulos, scpc, acordos } = await lerPaginaDaEmpresa(url, prazoFinal, true);
@@ -806,7 +848,7 @@
       }
       const url = validarUrlDaEmpresa(empresa, empresa.cnpj);
       if (Date.now() >= prazoFinal) throw new Error('O tempo máximo de leitura do grupo foi atingido.');
-      const { titulos, acordos } = await lerPaginaDaEmpresa(url, prazoFinal, false);
+      const { titulos, acordos } = await lerPaginaDaEmpresaReaproveitando(url, prazoFinal);
       const foraDoRelatorio = window.__alertaCliente?.predicadoForaDoRelatorio?.(empresa.cnpj);
       resultado.push({
         cnpj: completarCnpj(empresa.cnpj),
@@ -825,7 +867,13 @@
     return resultado;
   }
 
-  window.__grupoEconomico = { buscarOutrasEmpresasComVencido, buscarDadosParaRelatorio, buscarTitulosAbertosDoGrupo };
+  window.__grupoEconomico = {
+    buscarOutrasEmpresasComVencido,
+    buscarDadosParaRelatorio,
+    buscarTitulosAbertosDoGrupo,
+    limparPaginasLidas,
+    PAGINAS_LIDAS: Object.freeze({ VALIDADE_MS: VALIDADE_PAGINA_LIDA_MS, MAXIMO: MAXIMO_PAGINAS_LIDAS, quantas: () => paginasLidas.size }),
+  };
 
   function obterNomeAbaAtiva() {
     // O botão INATIVO tem o padrão confirmado ("text-gray-500" +

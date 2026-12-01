@@ -24,6 +24,13 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.143.2', data: '01/12/2026',
+      mudancas: [
+        'Preparar 2ª via: reabrir a janela em até 1 minuto reaproveita a leitura das outras razões do grupo, em vez de baixar a página de cada razão a cada abertura. "Não cobrar" e "fora do relatório" continuam conferidos na hora, e enviar um lote esvazia essa leitura guardada.',
+        'O relatório do grupo (Alt+A) não usa essa leitura guardada: continua lendo as páginas na hora.',
+      ],
+    },
+    {
       versao: '1.143.1', data: '01/12/2026',
       mudancas: [
         'O botão "Preparar 2ª via" passou a conferir a página uma vez por quadro em vez de a cada mudança do CRM (medido: 300 mudanças faziam 300 conferências, agora cerca de 80). Menos trabalho em computador lento; o botão continua aparecendo e voltando se o CRM o remover.',

@@ -617,6 +617,8 @@
       renderTudo();
       return;
     }
+    // Um lote enviado muda o que está aberto no Systêxtil: a leitura guardada das outras razões (Módulo 5, 60 s) não vale mais. Nunca impede o envio.
+    try { window.__grupoEconomico?.limparPaginasLidas?.(); } catch (_) { /* sem cache a limpar */ }
     contadorPedidos += 1;
     const lote = {
       id: pedido.id,
