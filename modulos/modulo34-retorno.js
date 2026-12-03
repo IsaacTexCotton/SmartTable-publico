@@ -249,11 +249,11 @@
       '[data-smt-retorno-kpi="alerta"]{background:#fdecea!important;border-color:#f2b8b2!important;}[data-smt-retorno-kpi="alerta"]>p{color:#8c1d14!important;}[data-smt-retorno-kpi="alerta"]>p:last-child{font-size:16px!important;color:#b42318!important;}',
       '[data-smt-retorno-kpi="zero"]{background:#f7f8fa!important;}[data-smt-retorno-kpi="zero"]>p:last-child{color:#7b8596!important;font-weight:500!important;}',
       '[data-smt-retorno-kpi="aviso"]{background:#fff4dc!important;border-color:#f0d48f!important;}[data-smt-retorno-kpi="aviso"]>p{color:#8a5a00!important;}[data-smt-retorno-kpi="aviso"]>p:last-child{font-size:16px!important;color:#8a5a00!important;}',
-      '[data-smt-retorno-contato="true"]{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(320px,380px)!important;gap:14px!important;margin:0!important;padding:14px 0 0!important;border-top:1px solid #e2e5ea!important;}',
-      '[data-smt-retorno-contato="true"]>[data-smt-retorno-cabecalho="true"]{grid-column:1;grid-row:1;display:flex!important;align-items:center!important;justify-content:space-between!important;flex-wrap:wrap!important;gap:8px!important;margin:0 0 4px!important;padding:0!important;}',
-      '[data-smt-retorno-contato="true"]>[data-smt-retorno-cabecalho="true"] h3{font-size:13px!important;letter-spacing:0!important;text-transform:none!important;color:#1b2330!important;}',
+      '[data-smt-retorno-contato="true"]{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(320px,380px)!important;grid-template-rows:min-content 1fr!important;gap:14px!important;margin:0!important;padding:14px 0 0!important;border-top:1px solid #e2e5ea!important;}',
+      '[data-smt-retorno-contato="true"]>[data-smt-retorno-cabecalho="true"]{grid-column:1;grid-row:1;display:flex!important;align-items:center!important;justify-content:flex-start!important;flex-wrap:wrap!important;gap:8px!important;margin:0 0 4px!important;padding:0!important;}',
+      '[data-smt-retorno-contato="true"]>[data-smt-retorno-cabecalho="true"] h3{font-size:13px!important;letter-spacing:0!important;text-transform:none!important;color:#1b2330!important;margin-right:8px!important;}',
       '[data-smt-retorno-contato="true"]>#smarttable-retorno-layout{grid-column:2;grid-row:1/3;display:block!important;min-width:0!important;}',
-      '[data-smt-retorno-contato="true"]>#perfil-restante{grid-column:1;grid-row:2;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:0 14px!important;margin:0!important;padding:0!important;border:0!important;}',
+      '[data-smt-retorno-contato="true"]>#perfil-restante{grid-column:1;grid-row:2;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-content:start!important;gap:22px 14px!important;margin:0!important;padding:0!important;border:0!important;}',
       '[data-smt-retorno-coluna-esquerda]{display:none!important;}',
       '#smarttable-retorno-coluna-direita{display:block!important;width:100%!important;min-width:0!important;}',
       '#smarttable-retorno-atalhos-linha{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:12px;}',
@@ -323,10 +323,11 @@
       '.smt-retorno-pin-icone{width:14px;height:14px;flex:0 0 auto;}',
       '[data-smt-retorno-grade="true"]{margin:26px 0 0!important;padding:22px 0 0!important;border-top:1px solid #e6e8ec!important;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:24px 28px!important;}',
       '[data-smt-retorno-grade="true"] > div{min-width:0;}',
-      '[data-smt-retorno-grade="true"] > div > p:first-child{margin:0 0 6px!important;font-size:10.5px!important;font-weight:600!important;letter-spacing:.07em!important;text-transform:uppercase!important;color:#8a919e!important;line-height:1.4!important;}',
+      '[data-smt-retorno-grade="true"] > div > p:first-child{margin:0 0 6px!important;font-size:12px!important;font-weight:500!important;letter-spacing:0!important;text-transform:lowercase!important;color:#4b5563!important;line-height:1.4!important;}',
+      '[data-smt-retorno-grade="true"] > div > p:first-child::first-letter{text-transform:uppercase!important;}',
       '[data-smt-retorno-grade="true"] > div > p:not(:first-child){margin:0!important;min-height:30px;display:flex;align-items:center;gap:6px;min-width:0;font-size:14px!important;font-weight:500!important;color:#13161c!important;line-height:1.45!important;}',
-      '[data-smt-retorno-grade="true"] .smt-retorno-valor-linha{display:flex;align-items:center;gap:6px;min-height:30px;min-width:0;}',
-      '[data-smt-retorno-grade="true"] .smt-retorno-valor{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0!important;font-size:14px!important;font-weight:500!important;color:#13161c!important;line-height:1.45!important;}',
+      '[data-smt-retorno-grade="true"] .smt-retorno-valor-linha{display:flex;align-items:center;justify-content:flex-start;gap:10px;min-height:30px;min-width:0;}',
+      '[data-smt-retorno-grade="true"] .smt-retorno-valor{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0!important;font-size:14px!important;font-weight:500!important;color:#13161c!important;line-height:1.45!important;}',
       '[data-smt-retorno-grade="true"] .text-gray-400.italic{color:#8a919e!important;font-style:italic!important;font-weight:400!important;}',
       '[data-smt-retorno-grade="true"] .smt-retorno-dado-acoes{display:flex;align-items:center;gap:2px;flex:0 0 auto;opacity:0;transition:opacity .15s;}',
       '[data-smt-retorno-grade="true"] .smt-retorno-dado:hover .smt-retorno-dado-acoes,[data-smt-retorno-grade="true"] .smt-retorno-dado:focus-within .smt-retorno-dado-acoes{opacity:1;}',
@@ -342,9 +343,21 @@
       '.smt-retorno-who-text{display:flex;flex-direction:column;gap:2px;min-width:0;}',
       '[data-smt-retorno-grade="true"] .smt-retorno-negociador-nome{margin:0!important;min-height:0!important;display:block!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px!important;font-weight:500!important;color:#13161c!important;line-height:1.2!important;}',
       '[data-smt-retorno-grade="true"] .smt-retorno-negociador-codigo{margin:0!important;min-height:0!important;display:block!important;font-size:11.5px!important;color:#8a919e!important;line-height:1.2!important;}',
+      /* v1.149.0 (item 7): a grade na ordem de uso, pela chave data-smt-retorno-campo (gravada pelo rótulo normalizado, nunca pela posição). Rótulo desconhecido fica visível, depois dos conhecidos. */
+      '[data-smt-retorno-grade="true"]>div{order:20;}',
+      '[data-smt-retorno-grade="true"]>div[data-smt-retorno-campo="nome-padronizado"]{order:1;grid-column:span 2;}',
+      '[data-smt-retorno-grade="true"]>div[data-smt-retorno-campo="responsavel-financeiro"]{order:2;}',
+      '[data-smt-retorno-grade="true"]>div[data-smt-retorno-campo="celular-responsavel"]{order:3;}',
+      '[data-smt-retorno-grade="true"]>div[data-smt-retorno-campo="celular"]{order:4;}',
+      '[data-smt-retorno-grade="true"]>div[data-smt-retorno-campo="telefone"]{order:5;}',
+      '[data-smt-retorno-grade="true"]>div[data-smt-retorno-campo="email"]{order:6;}',
+      '[data-smt-retorno-grade="true"]>div[data-smt-retorno-campo="cidade-estado"]{order:7;}',
+      '[data-smt-retorno-grade="true"]>div[data-smt-retorno-campo="negociador"]{order:8;grid-column:1;}',
+      '[data-smt-retorno-grade="true"]>div[data-smt-retorno-campo="regiao"]{display:none!important;}',
+      '#smarttable-nome-padronizado-valor{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;}',
       '@media(max-width:1000px){[data-smt-retorno-grade="true"]{grid-template-columns:repeat(2,minmax(0,1fr))!important;}}',
       '@media(max-width:1100px){[data-smt-retorno-resumo="true"]{grid-template-columns:minmax(0,1fr)!important;}[data-smt-retorno-kpis="true"]{grid-template-columns:repeat(4,minmax(0,1fr))!important;}[data-smt-retorno-contato="true"]{grid-template-columns:minmax(0,1fr)!important;}[data-smt-retorno-contato="true"]>[data-smt-retorno-cabecalho="true"],[data-smt-retorno-contato="true"]>#smarttable-retorno-layout,[data-smt-retorno-contato="true"]>#perfil-restante{grid-column:1;grid-row:auto;}}',
-      '@media(max-width:760px){#smarttable-retorno-atalhos-linha{grid-template-columns:minmax(0,1fr);}[data-smt-retorno-kpis="true"]{grid-template-columns:repeat(2,minmax(0,1fr))!important;}[data-smt-retorno-contato="true"]>#perfil-restante{grid-template-columns:minmax(0,1fr)!important;}[data-smt-retorno-cartao="true"]{padding:14px 12px 16px!important;}}',
+      '@media(max-width:760px){#smarttable-retorno-atalhos-linha{grid-template-columns:minmax(0,1fr);}[data-smt-retorno-kpis="true"]{grid-template-columns:repeat(2,minmax(0,1fr))!important;}[data-smt-retorno-contato="true"]>#perfil-restante{grid-template-columns:minmax(0,1fr)!important;}[data-smt-retorno-grade="true"]>div[data-smt-retorno-campo]{grid-column:1/-1;}[data-smt-retorno-cartao="true"]{padding:14px 12px 16px!important;}}',
       '@media(hover:none){[data-smt-retorno-grade="true"] .smt-retorno-dado-acoes{opacity:1;}}',
       '@media(prefers-reduced-motion:reduce){[data-smt-retorno-cartao="true"] *{transition:none!important;}}',
       '.smt-retorno-form-wrap{border-top:1px solid #e4e7ec;margin-top:14px;padding-top:14px;}',
@@ -606,6 +619,18 @@
     return grupo;
   }
 
+  const CHAVES_DA_GRADE = {
+    'nome padronizado': 'nome-padronizado',
+    'responsável financeiro': 'responsavel-financeiro',
+    'celular responsável': 'celular-responsavel',
+    'celular': 'celular',
+    'telefone': 'telefone',
+    'e-mail': 'email',
+    'região': 'regiao',
+    'cidade/estado': 'cidade-estado',
+    'negociador': 'negociador'
+  };
+
   function prepararCamposPerfil(grade) {
     if (!grade) return;
     const botaoResponsavel = document.querySelector('button[onclick="abrirModalResponsavel()"]');
@@ -618,7 +643,14 @@
       });
       const rotuloEl = paragrafosDiretos[0];
       if (!rotuloEl) return;
-      const rotulo = rotuloEl.textContent.replace(/\\s+/g, ' ').trim().toLocaleLowerCase('pt-BR');
+      const rotulo = rotuloEl.textContent.replace(/\s+/g, ' ').trim().toLocaleLowerCase('pt-BR');
+      // v1.149.0 (item 7): a chave do campo (para a ordem de uso no CSS) vem do rótulo normalizado, nunca da posição.
+      const chaveCampo = CHAVES_DA_GRADE[rotulo];
+      if (chaveCampo) {
+        if (campo.dataset.smtRetornoCampo !== chaveCampo) campo.dataset.smtRetornoCampo = chaveCampo;
+      } else if (campo.dataset.smtRetornoCampo !== undefined) {
+        delete campo.dataset.smtRetornoCampo;
+      }
       let valor = campo.querySelector(':scope > .smt-retorno-valor-linha > .smt-retorno-valor');
       if (!valor) valor = campo.querySelector(':scope > .smt-retorno-who .smt-retorno-negociador-nome');
       if (!valor) {
@@ -687,7 +719,7 @@
       }
 
       if (rotulo === 'responsável financeiro' || rotulo === 'celular responsável') {
-        const textoValor = valor.textContent.replace(/\\s+/g, ' ').trim().toLocaleLowerCase('pt-BR');
+        const textoValor = valor.textContent.replace(/\s+/g, ' ').trim().toLocaleLowerCase('pt-BR');
         const vazio = !textoValor || /não cadastrado|nao cadastrado|não informado|nao informado/.test(textoValor);
         const linha = garantirLinhaValor(campo, valor);
         let grupo = linha.querySelector(':scope > .smt-retorno-dado-acoes');

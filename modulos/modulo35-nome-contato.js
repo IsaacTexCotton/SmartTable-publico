@@ -132,6 +132,7 @@
     if (!campo) {
       campo = elemento('div', 'smt-retorno-dado smt-retorno-nome-padronizado');
       campo.id = ID_CAMPO;
+      campo.dataset.smtRetornoCampo = 'nome-padronizado'; // chave da ordem da grade (Módulo 34)
       const rotulo = elemento('p', '', 'Nome padronizado');
       const linha = elemento('div', 'smt-retorno-valor-linha');
       const valor = elemento('p', 'smt-retorno-valor');
@@ -189,6 +190,8 @@
     const valor = campo.querySelector('#' + ID_CAMPO + '-valor');
     const botao = campo.querySelector('button');
     if (valor && valor.textContent !== exibicao) valor.textContent = exibicao;
+    // v1.149.0: o valor aparece inteiro (sem reticências), e o texto completo fica também no title.
+    if (valor && valor.title !== nome) valor.title = nome;
     if (botao) {
       botao.dataset.valorCopiar = nome;
       botao.disabled = !nome;

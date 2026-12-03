@@ -27,6 +27,21 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.149.0', data: '03/12/2026',
+      mudancas: [
+        'Cartão de contato: os campos aparecem na ordem de uso (nome padronizado, responsável financeiro, celular do responsável, celular, telefone, e-mail, cidade/estado e, no canto de baixo à esquerda, o negociador). A Região deixou de aparecer, porque repete a UF.',
+        'O nome padronizado agora aparece inteiro (ocupa duas colunas, sem reticências) e o texto completo fica também ao passar o mouse.',
+        'Os botões Responsável financeiro e Alerta ficam colados no título "Informações de Contato", e o "Cadastrar" fica logo depois do texto "Não cadastrado".',
+        'Sumiu a faixa vazia entre o título e os campos, e os nomes dos campos ficam em letra normal (cinza mais escuro, 12 px) em vez de caixa alta.',
+      ],
+    },
+    {
+      versao: '1.148.1', data: '03/12/2026',
+      mudancas: [
+        'Corrigido o cartão de contato quando o CRM entrega o nome de um campo com espaço duplo ou quebra de linha: "Responsável financeiro" e "Celular responsável" voltam a receber o botão "Cadastrar" (e "Não cadastrado" é reconhecido do mesmo jeito).',
+      ],
+    },
+    {
       versao: '1.148.0', data: '03/12/2026',
       mudancas: [
         'Registro rápido do cliente: o rótulo "Resultado do contato" fica acima da caixa de escolha, como o "Observação".',
