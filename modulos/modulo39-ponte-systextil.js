@@ -992,6 +992,13 @@
     const mensagemStatus = avaliacao.disponivel ? '' : avaliacao.mensagem;
     if (status.textContent !== mensagemStatus) status.textContent = mensagemStatus;
     status.hidden = avaliacao.disponivel;
+    // Com o botão na barra de filtros, a barra acima da tabela só carrega o status: sem texto, ela some (sem faixa vazia).
+    const barra = document.getElementById(CONFIG.ID_BARRA);
+    if (barra) {
+      // style.display, porque o atributo hidden perde para a classe flex (Tailwind) da barra.
+      const esconder = !barra.contains(el) && avaliacao.disponivel ? 'none' : '';
+      if (barra.style.display !== esconder) barra.style.display = esconder;
+    }
   }
 
   function agendarAtualizacaoDisponibilidade() {
@@ -1010,6 +1017,35 @@
     return raizTabela.matches('table') ? raizTabela : raizTabela.querySelector('table') || raizTabela.firstElementChild || raizTabela;
   }
 
+  // v1.152.0 (item 4): na barra de filtros dos títulos (confirmada em docs/crm-e-armadilhas.md) o botão fica ANTES de "Desmarcar todos", com as
+  // classes do CRM para esta barra (pbi-btn, que só tem estilo dentro de .pbi-scope). Sem essa barra, cai no lugar de antes: na barra acima da tabela.
+  const SELETOR_ALTERNAR_TODOS = '#content-titulos .pbi-filters-bar #btn-toggle-all';
+  const CLASSES_NA_BARRA_DE_FILTROS = 'pbi-btn pbi-btn-quiet';
+  let botaoEl = null; // o mesmo nó (com o clique) volta ao lugar quando o CRM redesenha a barra, sem criar um segundo botão
+
+  function criarBotaoSegundaVia() {
+    const el = no('button', CLASSES.botaoDoCartao, null, [icone(CLASSES.iconeDoBotao, CAMINHO_DOCUMENTO), document.createTextNode('Preparar 2ª via')]);
+    el.id = CONFIG.ID_BOTAO;
+    el.type = 'button';
+    el.setAttribute('aria-haspopup', 'dialog');
+    el.setAttribute('aria-expanded', modalEl ? 'true' : 'false');
+    el.addEventListener('click', abrirModal);
+    return el;
+  }
+
+  /** O botão que vale: o que já está no DOM (nunca cria um segundo com o mesmo id) ou, depois de um redesenho, o nó guardado. */
+  function botaoAtual() {
+    return document.getElementById(CONFIG.ID_BOTAO) || botaoEl;
+  }
+
+  /** O botão já está onde deve estar? (antes de "Desmarcar todos" se a barra existe; senão, na barra acima da tabela) */
+  function botaoNoLugar(barra) {
+    const botao = botaoAtual();
+    const alvo = document.querySelector(SELETOR_ALTERNAR_TODOS);
+    if (alvo) return !!botao && botao.nextElementSibling === alvo && botao.className === CLASSES_NA_BARRA_DE_FILTROS;
+    return !!botao && !!barra && botao.parentElement === barra && botao.className === CLASSES.botaoDoCartao;
+  }
+
   function instalarBotao() {
     if (!document.body) return false;
     const referencia = referenciaDaTabela();
@@ -1017,22 +1053,25 @@
 
     let barra = document.getElementById(CONFIG.ID_BARRA);
     if (!barra) {
-      const el = no('button', CLASSES.botaoDoCartao, null, [icone(CLASSES.iconeDoBotao, CAMINHO_DOCUMENTO), document.createTextNode('Preparar 2ª via')]);
-      el.id = CONFIG.ID_BOTAO;
-      el.type = 'button';
-      el.setAttribute('aria-haspopup', 'dialog');
-      el.setAttribute('aria-expanded', modalEl ? 'true' : 'false');
-      el.addEventListener('click', abrirModal);
       const status = no('span', CLASSES.apagado);
       status.id = CONFIG.ID_STATUS_BARRA;
       status.setAttribute('role', 'status');
       status.setAttribute('aria-live', 'polite');
-      barra = no('div', CLASSES.linha, null, [el, status], { padding: '8px 0' });
+      barra = no('div', CLASSES.linha, null, [status], { padding: '8px 0' });
       barra.id = CONFIG.ID_BARRA;
     }
+    botaoEl = botaoAtual() || criarBotaoSegundaVia();
 
     if (!barra.isConnected || barra.nextElementSibling !== referencia) {
       referencia.insertAdjacentElement('beforebegin', barra);
+    }
+    const alvo = document.querySelector(SELETOR_ALTERNAR_TODOS);
+    if (alvo?.parentElement) {
+      if (botaoEl.className !== CLASSES_NA_BARRA_DE_FILTROS) botaoEl.className = CLASSES_NA_BARRA_DE_FILTROS;
+      if (botaoEl.nextElementSibling !== alvo) alvo.insertAdjacentElement('beforebegin', botaoEl);
+    } else {
+      if (botaoEl.className !== CLASSES.botaoDoCartao) botaoEl.className = CLASSES.botaoDoCartao;
+      if (botaoEl.parentElement !== barra) barra.prepend(botaoEl);
     }
     atualizarDisponibilidade();
     return true;
@@ -1056,7 +1095,7 @@
     const barra = document.getElementById(CONFIG.ID_BARRA);
     // Só reconstrói/reancora a barra quando o nó de referência mudou ou o CRM removeu a interface. A disponibilidade é
     // recalculada com debounce.
-    if (!barra?.isConnected || barra.nextElementSibling !== referencia) instalarBotao();
+    if (!barra?.isConnected || barra.nextElementSibling !== referencia || !botaoNoLugar(barra)) instalarBotao();
     agendarAtualizacaoDisponibilidade();
   }
 

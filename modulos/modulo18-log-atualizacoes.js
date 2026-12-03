@@ -27,6 +27,14 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.152.0', data: '03/12/2026',
+      mudancas: [
+        'O botão "Preparar 2ª via" foi para a barra de filtros dos títulos, logo antes de "Desmarcar todos", no mesmo estilo dos botões vizinhos. Se o CRM redesenhar a barra, o botão volta sozinho. Sem essa barra, ele fica acima da tabela, como antes.',
+        'Barra de filtros mais limpa: sumiu a palavra "Filtros", e o contador de títulos e os nomes dos filtros ficam em letra normal.',
+        'A barra de filtros e a tabela de títulos passam a usar a mesma fonte (Inter) do resto do CRM; os números da tabela continuam na fonte de números.',
+      ],
+    },
+    {
       versao: '1.151.1', data: '03/12/2026',
       mudancas: [
         'Corrigido o botão "Frases fixadas" do Registro rápido: ele aparecia azul-escuro com letra escura, quase ilegível. Voltou ao fundo branco com letra escura.',

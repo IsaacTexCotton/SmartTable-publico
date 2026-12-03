@@ -400,6 +400,13 @@
       '#smarttable-retorno-coluna-direita #smarttable-retorno-registro-rapido{padding:16px;gap:12px;}',
       '#smarttable-retorno-coluna-direita #smarttable-retorno-fixadas-lista{gap:8px;}',
       '#content-titulos .pbi-filters-bar{padding:12px 24px;gap:8px;}',
+      /* v1.152.0 (itens 20 e 22): barra de filtros e tabela dos títulos. É CSS do SmartTable em elemento do CRM (o 2º caso, depois do Módulo 16),
+         todo com escopo #content-titulos. Item 20: sem o "Filtros", e contador e rótulos dos filtros em letra normal. Item 22: Inter na barra e na tabela
+         (os números da tabela, .st-td-mono, e qualquer .font-mono ficam na fonte monoespaçada do CRM). */
+      '#content-titulos .pbi-filters-bar>.pbi-eyebrow:first-child{display:none!important;}',
+      '#content-titulos #filtro-contador,#content-titulos .pbi-filter-pill label{text-transform:none!important;letter-spacing:0!important;font-size:12px!important;font-weight:500!important;}',
+      '#content-titulos .pbi-filter-pill label{color:rgb(85,96,114)!important;}',
+      '#content-titulos .pbi-filters-bar,#content-titulos .pbi-filters-bar *,#content-titulos .st-scope,#content-titulos .st-scope *:not(.st-td-mono):not(.st-td-mono *):not(.font-mono):not(.font-mono *){font-family:Inter,sans-serif;}',
       /* v1.150.0 (itens 17 e 18), só a partir de 1500 px (decisão do usuário, 03/12/2026: abaixo disso os cartões de valores ficam estreitos demais ao lado do painel; entre 1101 e 1499 px o layout de antes continua): o painel do Registro rápido vai para a coluna 2 do cartão inteiro, ao lado do resumo e do contato.
          O contato vira display:contents (cabeçalho, layout e grade passam a ser itens do grid do cartão); a borda e o respiro dele passam para o cabeçalho. */
       '@media(min-width:1500px){' +
