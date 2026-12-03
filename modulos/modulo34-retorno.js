@@ -291,7 +291,7 @@
       '.smt-retorno-fixadas-seta{width:12px;height:12px;flex:none;color:rgb(85,96,114);transition:transform .15s;}',
       '.smt-retorno-fixadas-botao[aria-expanded="true"] .smt-retorno-fixadas-seta{transform:rotate(180deg);}',
       '@media(prefers-reduced-motion:reduce){.smt-retorno-fixadas-seta{transition:none;}}',
-      '#smarttable-retorno-coluna-direita #smarttable-retorno-fixadas-lista[hidden],#smarttable-retorno-paginacao[hidden]{display:none!important;}',
+      '#smarttable-retorno-coluna-direita #smarttable-retorno-fixadas-lista[hidden],#smarttable-retorno-fixadas-lista[hidden],#smarttable-retorno-paginacao[hidden]{display:none!important;}',
       '.smt-retorno-fixadas-contador{min-width:20px;height:18px;padding:0 6px;border-radius:9px;background:#edf2ff;color:#2f5bea;display:inline-grid;place-items:center;font-size:11px;font-weight:600;letter-spacing:0;}',
       '#smarttable-retorno-paginacao{display:flex;align-items:center;justify-content:flex-end;gap:3px;flex:0 0 auto;}',
       '.smt-retorno-pagina{min-width:24px;height:24px;padding:0 5px!important;font-size:14px!important;line-height:1!important;border-radius:6px!important;}',
@@ -330,8 +330,10 @@
       '.smt-retorno-pin-icone{width:14px;height:14px;flex:0 0 auto;}',
       '[data-smt-retorno-grade="true"]{margin:26px 0 0!important;padding:22px 0 0!important;border-top:1px solid #e6e8ec!important;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:24px 28px!important;}',
       '[data-smt-retorno-grade="true"] > div{min-width:0;}',
-      '[data-smt-retorno-grade="true"] > div > p:first-child{margin:0 0 4px!important;font-size:12px!important;font-weight:500!important;letter-spacing:0!important;text-transform:lowercase!important;color:#4b5563!important;line-height:1.4!important;}',
-      '[data-smt-retorno-grade="true"] > div > p:first-child::first-letter{text-transform:uppercase!important;}',
+      '[data-smt-retorno-grade="true"] > div > p:first-child{margin:0 0 4px!important;font-size:12px!important;font-weight:500!important;letter-spacing:0!important;text-transform:none!important;color:#4b5563!important;line-height:1.4!important;}',
+      /* v1.152.1: a caixa normal (minúsculas + 1ª letra maiúscula) só nos campos conhecidos; rótulo desconhecido fica como o CRM escreve (sigla intacta). */
+      '[data-smt-retorno-grade="true"] > div[data-smt-retorno-campo] > p:first-child{text-transform:lowercase!important;}',
+      '[data-smt-retorno-grade="true"] > div[data-smt-retorno-campo] > p:first-child::first-letter{text-transform:uppercase!important;}',
       '[data-smt-retorno-grade="true"] > div > p:not(:first-child){margin:0!important;min-height:30px;display:flex;align-items:center;gap:6px;min-width:0;font-size:14px!important;font-weight:500!important;color:#13161c!important;line-height:1.45!important;}',
       '[data-smt-retorno-grade="true"] .smt-retorno-valor-linha{display:flex;align-items:center;justify-content:flex-start;gap:10px;min-height:30px;min-width:0;}',
       '[data-smt-retorno-grade="true"] .smt-retorno-valor{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0!important;font-size:14px!important;font-weight:500!important;color:#13161c!important;line-height:1.45!important;}',
@@ -1289,13 +1291,18 @@
             const nomeDoKpi = NOMES_DOS_KPIS[rotulo];
             if (nomeDoKpi) { if (indicador.dataset.smtRetornoKpiNome !== nomeDoKpi) indicador.dataset.smtRetornoKpiNome = nomeDoKpi; }
             else if (indicador.dataset.smtRetornoKpiNome !== undefined) delete indicador.dataset.smtRetornoKpiNome;
-            if (rotulo.includes('vencido nao negociado') && /[1-9]/.test(valor.replace(/[^\d]/g, ''))) {
-              indicador.dataset.smtRetornoKpi = 'alerta';
+            // v1.152.1: o destaque acompanha o valor (é apagado quando deixa de valer) e "Atraso Atual" só fica em aviso com atraso (decisão do usuário, 03/12/2026).
+            const temValor = /[1-9]/.test(valor.replace(/[^\d]/g, ''));
+            let destaque = null;
+            if (rotulo.includes('vencido nao negociado') && temValor) {
+              destaque = 'alerta';
             } else if (rotulo.includes('atraso atual')) {
-              indicador.dataset.smtRetornoKpi = 'aviso';
-            } else if (rotulo.includes('vencido negociado') && !/[1-9]/.test(valor.replace(/[^\d]/g, ''))) {
-              indicador.dataset.smtRetornoKpi = 'zero';
+              destaque = temValor ? 'aviso' : 'zero';
+            } else if (rotulo.includes('vencido negociado') && !temValor) {
+              destaque = 'zero';
             }
+            if (destaque) { if (indicador.dataset.smtRetornoKpi !== destaque) indicador.dataset.smtRetornoKpi = destaque; }
+            else if (indicador.dataset.smtRetornoKpi !== undefined) delete indicador.dataset.smtRetornoKpi;
           });
         }
       } else {

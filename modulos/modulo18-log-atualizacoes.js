@@ -27,6 +27,15 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.152.1', data: '03/12/2026',
+      mudancas: [
+        'As cores dos cartões de valores acompanham o valor: se o número muda sem recarregar a página, o destaque vermelho ou tracejado sai quando deixa de valer.',
+        '"Atraso Atual" só fica amarelo quando há atraso; com 0 dias fica tracejado, como os outros cartões zerados.',
+        'Na grade de contato, um campo novo que o CRM venha a mostrar aparece com o nome escrito como no CRM (siglas como "CPF" ficam intactas).',
+        'As frases fixadas sempre recolhem quando o botão "Frases fixadas" está fechado.',
+      ],
+    },
+    {
       versao: '1.152.0', data: '03/12/2026',
       mudancas: [
         'O botão "Preparar 2ª via" foi para a barra de filtros dos títulos, logo antes de "Desmarcar todos", no mesmo estilo dos botões vizinhos. Se o CRM redesenhar a barra, o botão volta sozinho. Sem essa barra, ele fica acima da tabela, como antes.',
