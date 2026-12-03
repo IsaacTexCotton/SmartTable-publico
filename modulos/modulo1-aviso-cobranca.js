@@ -1987,13 +1987,26 @@
         container.id = 'smarttable-ferramentas-container';
         Object.assign(container.style, {
             position: 'relative', display: 'inline-flex', alignItems: 'center',
-            fontFamily: '-apple-system, Segoe UI, Arial, sans-serif'
+            fontFamily: 'inherit'
         });
 
         const gatilho = document.createElement('button');
         gatilho.id = 'smarttable-ferramentas-gatilho';
         gatilho.type = 'button';
-        gatilho.textContent = '⋯ Ferramentas';
+        // "Ferramentas" com seta (chevron), montada por DOM (sem innerHTML).
+        const seta = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        seta.setAttribute('viewBox', '0 0 24 24');
+        seta.setAttribute('width', '12');
+        seta.setAttribute('height', '12');
+        seta.setAttribute('fill', 'none');
+        seta.setAttribute('stroke', 'currentColor');
+        seta.setAttribute('stroke-width', '2.4');
+        seta.setAttribute('aria-hidden', 'true');
+        seta.style.verticalAlign = '-1px';
+        const trecho = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        trecho.setAttribute('d', 'm6 9 6 6 6-6');
+        seta.appendChild(trecho);
+        gatilho.append('Ferramentas ', seta);
         gatilho.setAttribute('aria-haspopup', 'menu');
         gatilho.setAttribute('aria-expanded', 'false');
         Object.assign(gatilho.style, {

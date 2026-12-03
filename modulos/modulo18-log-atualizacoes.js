@@ -27,6 +27,20 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.151.1', data: '03/12/2026',
+      mudancas: [
+        'Corrigido o botão "Frases fixadas" do Registro rápido: ele aparecia azul-escuro com letra escura, quase ilegível. Voltou ao fundo branco com letra escura.',
+      ],
+    },
+    {
+      versao: '1.151.0', data: '03/12/2026',
+      mudancas: [
+        'A fila agora diz "Minha fila X de Y" (o número em destaque), num chip amarelo, afastado do paginador do CRM.',
+        'Se você abrir um cliente que não está na sua fila, o chip não some mais: fica como "Fora da fila" (cinza, borda tracejada), com as setas e o menu apagados, e ocupa o mesmo espaço. Os botões do cabeçalho deixam de pular de lugar. "Continuar fila anterior" continua aparecendo.',
+        'O chip da fila e o botão Ferramentas usam a mesma fonte do resto do CRM, e o botão agora diz "Ferramentas" com uma seta no lugar dos três pontinhos.',
+      ],
+    },
+    {
       versao: '1.150.0', data: '03/12/2026',
       mudancas: [
         'Cartões de valores com destaque de verdade: "Vencido Não Negociado" (quando há valor) fica vermelho, "Atraso Atual" fica amarelo e "Vencido Negociado" zerado fica com borda tracejada. Antes essas cores existiam no código, mas nunca apareciam. Os nomes dos cartões ficam em letra normal e os números alinhados à esquerda.',

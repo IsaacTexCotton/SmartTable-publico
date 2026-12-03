@@ -284,8 +284,9 @@
       '#smarttable-retorno-fixadas[hidden]{display:none!important;}',
       '.smt-retorno-fixadas-cabecalho{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:16px;margin:0 0 2px;}',
       '.smt-retorno-fixadas-titulo{font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;color:#1b2330;}',
-      '.smt-retorno-fixadas-botao{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:0 10px;border:1px solid rgb(208,213,221);border-radius:7px;background:#fff;color:rgb(27,35,48);font-family:inherit;font-size:12px;font-weight:600;line-height:1;cursor:pointer;}',
-      '.smt-retorno-fixadas-botao:hover{border-color:rgb(138,145,158);background:rgb(247,248,250);}',
+      /* v1.151.1: com o prefixo do Registro rápido, senão a regra genérica `#smarttable-retorno-registro-rapido button` (azul, texto branco, especificidade de ID) pintava este botão de azul-escuro. */
+      '#smarttable-retorno-registro-rapido .smt-retorno-fixadas-botao{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:0 10px;border:1px solid rgb(208,213,221);border-radius:7px;background:#fff;color:rgb(27,35,48);font-family:inherit;font-size:12px;font-weight:600;line-height:1;cursor:pointer;}',
+      '#smarttable-retorno-registro-rapido .smt-retorno-fixadas-botao:hover{border-color:rgb(138,145,158);background:rgb(247,248,250);}',
       '.smt-retorno-fixadas-botao:focus-visible{outline:2px solid #2f5bea;outline-offset:2px;}',
       '.smt-retorno-fixadas-seta{width:12px;height:12px;flex:none;color:rgb(85,96,114);transition:transform .15s;}',
       '.smt-retorno-fixadas-botao[aria-expanded="true"] .smt-retorno-fixadas-seta{transform:rotate(180deg);}',

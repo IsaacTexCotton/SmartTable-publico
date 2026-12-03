@@ -228,25 +228,33 @@
 
   function atualizarPainel() {
     const fila = obterFila();
-    if (!fila || !paginaNaFila) {
+    // Fila salva e cliente fora dela: na tela de cliente o chip fica, como "Fora da fila" (guarda o lugar, para os
+    // botões do cabeçalho não pularem). Fora da tela de cliente (sem âncora) continua sem chip.
+    const foraDaFila = !!fila && !paginaNaFila;
+    if (!fila || (foraDaFila && !ancoraAcoesCliente())) {
       removerPainel();
       return;
     }
+    // O visual do chip é montado uma vez; ao trocar de estado (na fila / fora dela) ele é refeito.
+    const estado = foraDaFila ? 'fora' : 'na-fila';
+    if (painelEl && painelEl.dataset.estado !== estado) removerPainel();
 
     if (!painelEl) {
       painelEl = document.createElement('div');
       painelEl.id = 'smarttable-fila-chip';
+      painelEl.dataset.estado = estado;
       const ancora = ancoraAcoesCliente();
       if (ancora) {
         Object.assign(painelEl.style, {
           display: 'inline-flex',
           alignItems: 'center',
           gap: '6px',
-          background: '#ffffff',
-          border: '1px solid #d0d5dd',
+          background: foraDaFila ? '#F6F6F3' : '#FBF4CF',
+          border: foraDaFila ? '1px dashed #C9C9C2' : '1px solid #EFD34B',
           borderRadius: '9px',
           padding: '4px 6px',
-          fontFamily: 'system-ui, -apple-system, sans-serif',
+          marginLeft: '8px',
+          fontFamily: 'inherit',
           fontSize: '13px',
         });
         ancora.appendChild(painelEl);
@@ -260,7 +268,7 @@
           borderRadius: '10px',
           padding: '5px 7px',
           boxShadow: '0 2px 10px rgba(0,0,0,0.12)',
-          fontFamily: 'system-ui, -apple-system, sans-serif',
+          fontFamily: 'inherit',
           fontSize: '13px',
           zIndex: window.__smartTableUtil?.Z_INDEX_POPUP,
           display: 'inline-flex',
@@ -276,13 +284,22 @@
     painelEl.replaceChildren();
 
     const chip = document.createElement('span');
-    chip.textContent = `Fila ${posicao}/${total}`;
+    if (foraDaFila) {
+      chip.textContent = 'Fora da fila';
+    } else {
+      // "Minha fila <b>X de Y</b>": o número em negrito, montado por DOM (nada de innerHTML).
+      const numeros = document.createElement('b');
+      numeros.textContent = `${posicao} de ${total}`;
+      chip.append('Minha fila ', numeros);
+    }
     Object.assign(chip.style, {
-      color: '#16232F',
-      fontWeight: '650',
+      color: foraDaFila ? '#5C5C55' : '#16232F',
+      fontWeight: foraDaFila ? '500' : '400',
       whiteSpace: 'nowrap',
       padding: '0 5px',
       fontVariantNumeric: 'tabular-nums',
+      // Mesma largura nos dois estados (em "ch"), para nada pular de lugar quando o cliente sai da fila.
+      minWidth: `${`Minha fila ${total} de ${total}`.length + 1}ch`,
     });
 
     const criarSeta = (rotulo, direcao, acao, desabilitado) => {
@@ -304,8 +321,8 @@
         color: '#344054',
         fontSize: '19px',
         lineHeight: '1',
-        cursor: desabilitado ? 'default' : 'pointer',
-        opacity: desabilitado ? '0.38' : '1',
+        cursor: foraDaFila ? 'not-allowed' : desabilitado ? 'default' : 'pointer',
+        opacity: foraDaFila ? '0.4' : desabilitado ? '0.38' : '1',
       });
       botao.disabled = desabilitado;
       botao.addEventListener('click', acao);
@@ -316,13 +333,13 @@
       'Voltar um cliente na fila',
       '‹',
       () => irParaAnterior(),
-      fila.indiceAtual === 0
+      foraDaFila || fila.indiceAtual === 0
     );
     const btnProximo = criarSeta(
       'Próximo cliente da fila',
       '›',
       () => irParaProximo('pulado'),
-      false
+      foraDaFila
     );
 
     const menuWrap = document.createElement('div');
@@ -353,8 +370,10 @@
       color: '#475467',
       fontSize: '18px',
       lineHeight: '1',
-      cursor: 'pointer',
+      cursor: foraDaFila ? 'not-allowed' : 'pointer',
+      opacity: foraDaFila ? '0.4' : '1',
     });
+    btnMenu.disabled = foraDaFila;
 
     const menu = document.createElement('div');
     menu.dataset.papel = 'menu-encerrar';
