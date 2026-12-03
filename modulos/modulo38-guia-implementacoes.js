@@ -153,7 +153,7 @@
         {
           titulo: 'Recebido na semana e meta', atalho: 'Alt+D',
           resumo: 'Mostra os recebimentos do período semanal e a meta.',
-          detalhes: 'A semana usada pelo sistema vai de sábado a sexta. A visão contempla os recebimentos atribuídos a Isaac e Bianca, conforme os dados disponíveis no CRM.'
+          detalhes: 'A semana usada pelo sistema vai de sábado a sexta. O painel abre com o Total recuperado dos dois e a meta logo abaixo, seguidos de uma tabela com Isaac, Bianca e os dois (depósitos e promessas cumpridas), e termina com o que foi prometido hoje, que ainda não é dinheiro recebido. As promessas cumpridas contam pela data prometida, como na tela Promessas. Os números lidos ficam guardados por 5 minutos; o botão Atualizar consulta o CRM de novo, conforme os dados disponíveis no CRM.'
         },
         {
           titulo: 'Painel Carteira', atalho: 'Alt+M',

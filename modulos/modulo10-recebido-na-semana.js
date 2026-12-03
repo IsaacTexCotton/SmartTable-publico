@@ -123,6 +123,7 @@
     destaque: '#1B6B4A',
     erro: '#B42318',
     fundo: '#ffffff',
+    cartao: '#f8fafc',
   };
 
   // Os testes trocam `agora` para fixar o dia.
@@ -536,12 +537,12 @@
   const textoPeriodo = (semana) =>
     `${semana.inicio.toLocaleDateString('pt-BR')} (sáb) a ${semana.fim.toLocaleDateString('pt-BR')} (sex)`;
 
-  /** Acrescenta ao período a hora em que os números foram lidos do CRM (a original, se vieram do cache). */
-  function marcarHoraDaLeitura(semana, quando) {
-    const periodo = painelEl?.querySelector('[data-papel="periodo"]');
-    if (!periodo) return;
+  /** Mostra, na outra ponta da linha do período, a hora em que os números foram lidos do CRM (a original, se vieram do cache). */
+  function marcarHoraDaLeitura(quando) {
+    const atualizado = painelEl?.querySelector('[data-papel="atualizado"]');
+    if (!atualizado) return;
     const hora = new Date(quando).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    periodo.textContent = `${textoPeriodo(semana)} · atualizado às ${hora}`;
+    atualizado.textContent = `atualizado às ${hora}`;
   }
 
   /** @returns {HTMLElement} O corpo, que é trocado quando os dados chegam. */
@@ -600,10 +601,16 @@
     cabecalho.appendChild(botoes);
     painelEl.appendChild(cabecalho);
 
-    const periodo = criarDiv(textoPeriodo(semana), {
+    // Período à esquerda e "atualizado às" na outra ponta (quebra de linha se faltar espaço).
+    const periodo = criarDiv('', {
+      display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', columnGap: '12px',
       color: CORES.apagado, fontSize: '11.5px', marginTop: '2px', paddingBottom: '8px', borderBottom: `1px solid ${CORES.linha}`,
     });
     periodo.dataset.papel = 'periodo';
+    periodo.appendChild(criarDiv(textoPeriodo(semana), {}));
+    const atualizado = criarDiv('', {});
+    atualizado.dataset.papel = 'atualizado';
+    periodo.appendChild(atualizado);
     painelEl.appendChild(periodo);
 
     const corpo = criarDiv('', { paddingTop: '4px' });
@@ -622,150 +629,157 @@
     return corpo;
   }
 
+  /* Números em system-ui com algarismos tabulares: alinham em coluna sem o ar de terminal. */
+  const NUMERO = { fontVariantNumeric: 'tabular-nums' };
+  const moedaDe = (valor) => util()?.formatarMoeda(valor) ?? String(valor);
+  const nomeDe = (nome) => nome.charAt(0).toUpperCase() + nome.slice(1);
+
   /**
-   * Uma métrica: cabeçalho, uma linha por pessoa e o total das duas.
-   * @param {object} metrica Item de montarResumo().metricas.
+   * A tabela pessoa × métrica (depósitos, promessas cumpridas, total) e a linha "Os dois".
+   * Cada célula leva `data-pessoa` e `data-coluna`. Cinza = a pessoa não teve movimento
+   * (zero por ausência); métrica com leitura falha mostra "indisponível", nunca zero.
+   *
+   * @param {object} resumo Saída de montarResumo().
    * @returns {HTMLElement}
    */
-  function criarBlocoMetrica(metrica) {
-    const u = util();
-    const bloco = criarDiv('', { marginBottom: '14px' });
+  function criarTabela(resumo) {
+    const colunas = resumo.metricas;
+    const grade = criarDiv('', {
+      display: 'grid',
+      gridTemplateColumns: `minmax(48px, auto) repeat(${colunas.length + 1}, minmax(0, 1fr))`,
+      alignItems: 'baseline', marginTop: '12px',
+    });
+    grade.dataset.papel = 'tabela';
 
-    bloco.appendChild(criarDiv(metrica.rotulo, {
-      color: CORES.tinta, fontWeight: '600', fontSize: '13px',
-    }));
-    bloco.appendChild(criarDiv(metrica.detalhe, {
-      color: CORES.apagado, fontSize: '11px', marginBottom: '6px',
-    }));
+    const celula = (pessoa, coluna, texto, estilo = {}) => {
+      const el = criarDiv(texto, { textAlign: 'right', padding: '4px 0 4px 8px', ...NUMERO, ...estilo });
+      el.dataset.pessoa = pessoa;
+      el.dataset.coluna = coluna;
+      grade.appendChild(el);
+      return el;
+    };
+    const rotulo = (pessoa, texto, estilo = {}) => {
+      const el = criarDiv(texto, { padding: '4px 0', color: CORES.texto, ...estilo });
+      el.dataset.pessoa = pessoa;
+      grade.appendChild(el);
+    };
+    const indisponivel = { color: CORES.erro, fontSize: '11.5px' };
+    const cabecalho = { color: CORES.texto, fontSize: '11.5px', fontWeight: '600', paddingBottom: '2px' };
 
-    if (metrica.erro) {
-      // Falha na leitura desta métrica: diz aqui, sem números (um zero pareceria "não entrou nada").
-      bloco.appendChild(criarDiv(metrica.erro, { color: CORES.erro, fontSize: '12px', lineHeight: '1.5', padding: '3px 0' }));
-      return bloco;
-    }
+    // Cabeçalho: o `title` de cada coluna explica de onde vem o número.
+    grade.appendChild(criarDiv('', {}));
+    colunas.forEach((m) => { celula('cabecalho', m.chave, m.rotulo, cabecalho).title = m.detalhe; });
+    celula('cabecalho', 'total', 'Total', cabecalho);
 
-    metrica.porPessoa.forEach((pessoa) => {
-      const linha = criarDiv('', {
-        display: 'flex', justifyContent: 'space-between', alignItems: 'baseline',
-        padding: '3px 0',
+    resumo.pessoas.forEach((nome) => {
+      rotulo(nome, nomeDe(nome));
+      colunas.forEach((m) => {
+        if (m.erro) { celula(nome, m.chave, 'indisponível', indisponivel); return; }
+        const p = m.porPessoa.find((x) => x.nome === nome);
+        celula(nome, m.chave, moedaDe(p?.valor ?? 0), { color: p?.presente ? CORES.texto : CORES.apagado });
       });
-      const nome = criarDiv(pessoa.nome.charAt(0).toUpperCase() + pessoa.nome.slice(1), {
-        color: CORES.texto,
-      });
-      // A tela diz que é zero por ausência, não por busca que falhou.
-      if (!pessoa.presente) {
-        nome.textContent += ' (sem movimento)';
-        nome.style.color = CORES.apagado;
-      }
-      linha.appendChild(nome);
-      linha.appendChild(criarDiv(u?.formatarMoeda(pessoa.valor) ?? String(pessoa.valor), {
-        fontFamily: 'ui-monospace, monospace', color: CORES.texto,
-      }));
-      bloco.appendChild(linha);
+      if (resumo.totalIndisponivel) { celula(nome, 'total', 'indisponível', indisponivel); return; }
+      const t = resumo.totalPorPessoa.find((x) => x.nome === nome);
+      celula(nome, 'total', moedaDe(t?.valor ?? 0), { color: CORES.texto, fontWeight: '600' });
     });
 
-    const total = criarDiv('', {
-      display: 'flex', justifyContent: 'space-between', alignItems: 'baseline',
-      marginTop: '4px', paddingTop: '5px', borderTop: `1px solid ${CORES.linha}`,
+    // "Os dois": separado por um filete e com o peso do título.
+    const filete = { borderTop: `1px solid ${CORES.linha}`, marginTop: '4px', paddingTop: '6px' };
+    rotulo('osDois', 'Os dois', { color: CORES.tinta, fontWeight: '700', ...filete });
+    colunas.forEach((m) => {
+      if (m.erro) { celula('osDois', m.chave, 'indisponível', { ...indisponivel, ...filete }); return; }
+      celula('osDois', m.chave, moedaDe(m.total), { color: CORES.tinta, fontWeight: '700', ...filete });
     });
-    total.appendChild(criarDiv('Os dois', { color: CORES.tinta, fontWeight: '600' }));
-    total.appendChild(criarDiv(u?.formatarMoeda(metrica.total) ?? String(metrica.total), {
-      fontFamily: 'ui-monospace, monospace', color: CORES.destaque, fontWeight: '700',
-    }));
-    bloco.appendChild(total);
-
-    if (metrica.semValor > 0) {
-      bloco.appendChild(criarDiv(
-        `${metrica.semValor} promessa(s) verificada(s) sem valor pago lido: o total pode estar baixo.`,
-        { color: CORES.erro, fontSize: '11px', marginTop: '4px' }
-      ));
-    }
-
-    return bloco;
+    if (resumo.totalIndisponivel) celula('osDois', 'total', 'indisponível', { ...indisponivel, ...filete });
+    else celula('osDois', 'total', moedaDe(resumo.totalGeral), { color: CORES.destaque, fontWeight: '700', ...filete });
+    return grade;
   }
 
   /**
-   * O bloco do TOTAL RECUPERADO: depósitos + promessas cumpridas, por pessoa e no conjunto.
+   * Legenda e avisos abaixo da tabela: de onde vem cada coluna, o que o cinza quer dizer
+   * e as leituras que falharam ou vieram sem valor.
+   *
+   * @param {object} resumo Saída de montarResumo().
+   * @returns {HTMLElement}
+   */
+  function criarNotasDaTabela(resumo) {
+    const notas = criarDiv('', { marginTop: '6px' });
+    notas.dataset.papel = 'notas-tabela';
+    const algumCinza = resumo.metricas.some((m) => !m.erro && m.porPessoa.some((p) => !p.presente));
+    const origem = resumo.metricas.map((m) => `${m.rotulo}: ${m.detalhe}.`).join(' ');
+    notas.appendChild(criarDiv(`${algumCinza ? 'Cinza: sem movimento. ' : ''}${origem}`, {
+      color: CORES.apagado, fontSize: '11px', lineHeight: '1.45',
+    }));
+    resumo.metricas.forEach((m) => {
+      // Falha na leitura desta métrica: diz aqui, sem números (um zero pareceria "não entrou nada").
+      if (m.erro) {
+        notas.appendChild(criarDiv(m.erro, { color: CORES.erro, fontSize: '12px', lineHeight: '1.5', paddingTop: '4px' }));
+      } else if (m.semValor > 0) {
+        notas.appendChild(criarDiv(
+          `${m.semValor} promessa(s) verificada(s) sem valor pago lido: o total pode estar baixo.`,
+          { color: CORES.erro, fontSize: '11px', paddingTop: '4px' }
+        ));
+      }
+    });
+    return notas;
+  }
+
+  /**
+   * O TOTAL RECUPERADO em destaque: depósitos + promessas cumpridas, os dois juntos.
+   * Com qualquer leitura falha, o total NÃO aparece (melhor nada do que um número parcial).
    *
    * @param {object} resumo Saída de montarResumo().
    * @returns {HTMLElement}
    */
   function criarBlocoTotal(resumo) {
-    const u = util();
-    const bloco = criarDiv('', {
-      marginTop: '2px', paddingTop: '10px', borderTop: `2px solid ${CORES.tinta}`,
-    });
-
-    bloco.appendChild(criarDiv('Total recuperado', {
-      color: CORES.tinta, fontWeight: '700', fontSize: '13px',
-    }));
-    // A composição fica escrita na tela.
-    bloco.appendChild(criarDiv('depósitos + promessas cumpridas', {
-      color: CORES.apagado, fontSize: '11px', marginBottom: '6px',
-    }));
+    const bloco = criarDiv('', {});
+    bloco.dataset.papel = 'total';
+    bloco.appendChild(criarDiv('Total recuperado, os dois', { color: CORES.tinta, fontWeight: '700', fontSize: '13px' }));
 
     if (resumo.totalIndisponivel) {
-      bloco.appendChild(criarDiv('Indisponível: uma das leituras falhou (veja acima).', { color: CORES.erro, fontSize: '12px', padding: '3px 0' }));
+      bloco.appendChild(criarDiv('Indisponível: uma das leituras falhou (veja abaixo).', { color: CORES.erro, fontSize: '12px', padding: '3px 0' }));
       return bloco;
     }
-
-    resumo.totalPorPessoa.forEach((pessoa) => {
-      const linha = criarDiv('', {
-        display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', padding: '3px 0',
-      });
-      linha.appendChild(criarDiv(pessoa.nome.charAt(0).toUpperCase() + pessoa.nome.slice(1), {
-        color: CORES.texto,
-      }));
-      linha.appendChild(criarDiv(u?.formatarMoeda(pessoa.valor) ?? String(pessoa.valor), {
-        fontFamily: 'ui-monospace, monospace', color: CORES.texto,
-      }));
-      bloco.appendChild(linha);
+    const valor = criarDiv(moedaDe(resumo.totalGeral), {
+      ...NUMERO, color: CORES.destaque, fontWeight: '700', fontSize: '28px', lineHeight: '1.15', margin: '2px 0',
     });
-
-    const geral = criarDiv('', {
-      display: 'flex', justifyContent: 'space-between', alignItems: 'baseline',
-      marginTop: '5px', paddingTop: '6px', borderTop: `1px solid ${CORES.linha}`,
-    });
-    geral.appendChild(criarDiv('Os dois', { color: CORES.tinta, fontWeight: '700', fontSize: '14px' }));
-    geral.appendChild(criarDiv(u?.formatarMoeda(resumo.totalGeral) ?? String(resumo.totalGeral), {
-      fontFamily: 'ui-monospace, monospace', color: CORES.destaque, fontWeight: '700', fontSize: '15px',
-    }));
-    bloco.appendChild(geral);
-
+    valor.dataset.papel = 'total-valor';
+    bloco.appendChild(valor);
+    // A composição fica escrita na tela.
+    bloco.appendChild(criarDiv('depósitos + promessas cumpridas', { color: CORES.apagado, fontSize: '11.5px' }));
     return bloco;
   }
 
   const textoPromessas = (n) => `${n} ${n === 1 ? 'promessa' : 'promessas'}`;
 
   /**
-   * O bloco "Promessas feitas hoje": quantidade e valor prometido das criadas hoje.
-   * Fica DEPOIS do total e não entra nele (é dinheiro prometido, não recuperado).
+   * A nota "Prometido hoje": quantidade e valor prometido das criadas hoje. Fica por último,
+   * mais discreta que o resto, e NÃO entra no total (é dinheiro prometido, não recuperado).
    *
    * @param {object} feitas Saída de montarResumo().feitasHoje.
    * @returns {HTMLElement}
    */
   function criarBlocoFeitasHoje(feitas) {
-    const u = util();
-    const bloco = criarDiv('', { marginTop: '14px', paddingTop: '10px', borderTop: `1px solid ${CORES.linha}` });
-    bloco.appendChild(criarDiv('Promessas feitas hoje', { color: CORES.tinta, fontWeight: '600', fontSize: '13px' }));
+    const bloco = criarDiv('', { marginTop: '12px', paddingTop: '10px', borderTop: `1px dashed ${CORES.borda}` });
+    bloco.dataset.papel = 'feitas-hoje';
+    bloco.appendChild(criarDiv('Prometido hoje', { color: CORES.texto, fontWeight: '600', fontSize: '12px' }));
     bloco.appendChild(criarDiv('criadas hoje com data prometida até sexta, pelo valor prometido (não é dinheiro que entrou)', {
-      color: CORES.apagado, fontSize: '11px', marginBottom: '6px',
+      color: CORES.apagado, fontSize: '11px', marginBottom: '4px',
     }));
     if (feitas.erro) {
       bloco.appendChild(criarDiv(feitas.erro, { color: CORES.erro, fontSize: '12px', lineHeight: '1.5', padding: '3px 0' }));
       return bloco;
     }
-    const linha = (nome, quantidade, valor, estilo = {}) => {
-      const el = criarDiv('', { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', padding: '3px 0', ...estilo });
-      el.appendChild(criarDiv(nome, { color: CORES.texto }));
-      el.appendChild(criarDiv(`${textoPromessas(quantidade)} · ${u?.formatarMoeda(valor) ?? String(valor)}`, { fontFamily: 'ui-monospace, monospace', color: CORES.texto }));
-      return el;
+    const linha = criarDiv('', { display: 'flex', flexWrap: 'wrap', columnGap: '16px', rowGap: '2px', fontSize: '12px', ...NUMERO });
+    const item = (nome, quantidade, valor) => {
+      const el = criarDiv('', { color: CORES.texto });
+      el.appendChild(criarDiv(nome, { display: 'inline', fontWeight: '600', color: CORES.tinta }));
+      el.appendChild(criarDiv(` ${textoPromessas(quantidade)}, ${moedaDe(valor)}`, { display: 'inline' }));
+      linha.appendChild(el);
     };
-    feitas.porPessoa.forEach((p) => bloco.appendChild(linha(p.nome.charAt(0).toUpperCase() + p.nome.slice(1), p.quantidade, p.valor)));
-    const geral = linha('Os dois', feitas.totalQuantidade, feitas.totalValor, { marginTop: '4px', paddingTop: '5px', borderTop: `1px solid ${CORES.linha}` });
-    geral.firstChild.style.color = CORES.tinta;
-    geral.firstChild.style.fontWeight = '600';
-    bloco.appendChild(geral);
+    feitas.porPessoa.forEach((p) => item(nomeDe(p.nome), p.quantidade, p.valor));
+    item('Os dois', feitas.totalQuantidade, feitas.totalValor);
+    bloco.appendChild(linha);
     if (feitas.semValor > 0) {
       bloco.appendChild(criarDiv(`${feitas.semValor} promessa(s) sem valor prometido lido: o valor pode estar baixo.`, { color: CORES.erro, fontSize: '11px', marginTop: '4px' }));
     }
@@ -775,13 +789,17 @@
   /** @param {HTMLElement} corpo @param {object} resumo */
   function desenharResumo(corpo, resumo, { semanaAnterior: anterior = false, semana = null, hojeIso = null } = {}) {
     corpo.textContent = '';
-    resumo.metricas.forEach((metrica) => corpo.appendChild(criarBlocoMetrica(metrica)));
 
-    corpo.appendChild(criarBlocoTotal(resumo));
+    // Topo: o total e, junto dele, a meta (é a mesma pergunta: quanto entrou e quanto falta).
+    const topo = criarDiv('', {
+      background: CORES.cartao, border: `1px solid ${CORES.linha}`, borderRadius: '8px', padding: '10px 12px', marginTop: '8px',
+    });
+    topo.dataset.papel = 'resumo-topo';
+    topo.appendChild(criarBlocoTotal(resumo));
     // Meta da semana (Módulo 26, opcional): só na semana ATUAL, contra o mesmo total.
     if (!anterior && semana && window.__metaSemanal?.criarBloco) {
       try {
-        corpo.appendChild(window.__metaSemanal.criarBloco({
+        topo.appendChild(window.__metaSemanal.criarBloco({
           resumo, semana, hojeIso: hojeIso ?? util().dataIso(relogio.agora()), ehDiaUtilIso,
         }));
       } catch (erro) {
@@ -789,7 +807,11 @@
         console.warn('[Recebido na semana] Meta semanal:', erro?.name);
       }
     }
-    // "Promessas feitas hoje" é do dia de hoje: não faz sentido na semana anterior.
+    corpo.appendChild(topo);
+
+    corpo.appendChild(criarTabela(resumo));
+    corpo.appendChild(criarNotasDaTabela(resumo));
+    // "Prometido hoje" é do dia de hoje: não faz sentido na semana anterior.
     if (!anterior) corpo.appendChild(criarBlocoFeitasHoje(resumo.feitasHoje));
   }
 
@@ -855,10 +877,20 @@
     const guardada = forcar ? null : leituraEmCache(chave);
     if (guardada) {
       desenharResumo(corpo, montarResumo(guardada.dados, guardada.promessas), { semanaAnterior: anterior, semana, hojeIso });
-      marcarHoraDaLeitura(semana, guardada.quando);
+      marcarHoraDaLeitura(guardada.quando);
       return;
     }
     corpo.appendChild(criarDiv('Consultando o CRM...', { color: CORES.apagado, padding: '6px 0' }));
+
+    // Enquanto lê, o Atualizar fica parado: cada clique dispararia uma leitura completa.
+    const botaoAtualizar = painelEl.querySelector('[data-papel="atualizar"]');
+    const travarAtualizar = (travado) => {
+      if (!botaoAtualizar) return;
+      botaoAtualizar.disabled = travado;
+      botaoAtualizar.style.opacity = travado ? '0.55' : '1';
+      botaoAtualizar.style.cursor = travado ? 'default' : 'pointer';
+    };
+    travarAtualizar(true);
 
     try {
       // As duas leituras andam juntas; se só a das promessas falhar, os depósitos
@@ -870,6 +902,10 @@
       // Só a leitura completa fica guardada, mesmo que o painel tenha sido fechado enquanto vinha.
       if (rDados.status === 'fulfilled' && rPromessas.status === 'fulfilled') {
         guardarLeitura(chave, agora.getTime(), rDados.value, rPromessas.value);
+      } else if (forcar && (cacheLeituras.get(chave)?.quando ?? -Infinity) <= agora.getTime()) {
+        // Pediu para atualizar e não deu: o que estava guardado deixa de valer, para não reaparecer como se fosse novo.
+        // (Uma leitura mais nova, de outro Atualizar, que terminou antes desta falha, fica.)
+        cacheLeituras.delete(chave);
       }
       // O painel pode ter sido fechado enquanto a resposta vinha.
       if (!painelEl || !corpo.isConnected) return;
@@ -882,13 +918,15 @@
         promessas = { erro: `Não consegui ler as promessas: ${rPromessas.reason?.message ?? 'erro desconhecido'}` };
       }
       desenharResumo(corpo, montarResumo(rDados.value, promessas), { semanaAnterior: anterior, semana, hojeIso });
-      if (!promessas.erro) marcarHoraDaLeitura(semana, agora.getTime());
+      if (!promessas.erro) marcarHoraDaLeitura(agora.getTime());
     } catch (erro) {
       if (!painelEl || !corpo.isConnected) return;
       corpo.textContent = '';
       corpo.appendChild(criarDiv(erro.message, { color: CORES.erro, lineHeight: '1.5', padding: '6px 0' }));
       corpo.appendChild(criarDiv('Clique em Atualizar pra tentar outra vez.', { color: CORES.apagado, fontSize: '11px' }));
       console.warn('[Recebido na semana]', erro);
+    } finally {
+      travarAtualizar(false);
     }
   }
 

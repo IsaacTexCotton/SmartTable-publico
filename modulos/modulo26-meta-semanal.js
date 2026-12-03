@@ -1,8 +1,9 @@
 /* =========================================================================
  * MÓDULO 26: META SEMANAL (dentro do Alt+D) — CRM TexCotton
  * -------------------------------------------------------------------------
- * Um bloco "Meta da semana" no painel "Entrou na semana" (Módulo 10), logo
- * depois do "Total recuperado" e antes de "Promessas feitas hoje". Pedido do
+ * Um bloco "Meta da semana" no painel "Entrou na semana" (Módulo 10), colado
+ * ao "Total recuperado" no cartão do topo (v1.147.0), antes da tabela e do
+ * "Prometido hoje". Pedido do
  * usuário: saber se o dia e a semana estão no rumo, com a meta da semana
  * digitada por ele e um valor por dia útil que SE AJUSTA: se hoje entra menos,
  * o valor de amanhã sobe.
@@ -210,7 +211,8 @@
    * @returns {HTMLElement}
    */
   function criarBloco({ resumo, semana, hojeIso, ehDiaUtilIso }) {
-    const bloco = criarDiv('', { marginTop: '14px', paddingTop: '10px', borderTop: `1px solid ${CORES.linha}` });
+    // Mora dentro do topo do painel, colado ao total (o Módulo 10 desenha o fundo e a borda).
+    const bloco = criarDiv('', { marginTop: '10px', paddingTop: '8px', borderTop: `1px solid ${CORES.borda}` });
     bloco.dataset.papel = 'meta-semanal';
 
     const desenhar = (devolverFoco = false) => {
@@ -280,7 +282,7 @@
       });
 
       if (resumo.totalIndisponivel) {
-        bloco.appendChild(criarDiv('Meta indisponível: o total não pôde ser lido (veja acima).', { color: CORES.erro, fontSize: '12px', padding: '3px 0' }));
+        bloco.appendChild(criarDiv('Meta indisponível: o total não pôde ser lido (veja abaixo).', { color: CORES.erro, fontSize: '12px', padding: '3px 0' }));
         return;
       }
       if (meta === null) {

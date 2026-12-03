@@ -27,6 +27,15 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.147.0', data: '03/12/2026',
+      mudancas: [
+        'Alt+D com visual novo: o Total recuperado dos dois vira o número grande do topo, com a Meta da semana colada logo abaixo dele. Depois vem uma tabela com Isaac, Bianca e Os dois nas colunas Depósitos, Promessas cumpridas e Total. Número em cinza é "sem movimento".',
+        '"Promessas feitas hoje" virou a nota "Prometido hoje" no rodapé, separada do total: é o valor prometido, não é dinheiro que entrou. Nenhum número nem conta mudou.',
+        'O painel ficou mais baixo (cerca de 660 px com a Meta, antes passava de 740 px). A hora da leitura ("atualizado às HH:MM") foi para a ponta direita da linha do período.',
+        'O botão "↻ Atualizar" fica desativado enquanto o CRM é consultado (clique repetido não dispara outra leitura), e uma leitura que falha ao atualizar não deixa mais o número antigo no cache.',
+      ],
+    },
+    {
       versao: '1.146.0', data: '02/12/2026',
       mudancas: [
         'Alt+D mais rápido: o painel "Entrou na semana" agora pede ao CRM só as promessas da semana (sábado a sexta), em vez de uma janela de cinco meses. Reabrir o painel ou trocar de semana em até 5 minutos mostra os números na hora, sem consultar o CRM de novo.',
