@@ -27,6 +27,14 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.150.0', data: '03/12/2026',
+      mudancas: [
+        'Cartões de valores com destaque de verdade: "Vencido Não Negociado" (quando há valor) fica vermelho, "Atraso Atual" fica amarelo e "Vencido Negociado" zerado fica com borda tracejada. Antes essas cores existiam no código, mas nunca apareciam. Os nomes dos cartões ficam em letra normal e os números alinhados à esquerda.',
+        'Em janelas de 1500 px ou mais, os cartões de valores ficam em duas linhas e o Registro rápido sobe para o lado direito do cartão, alinhado ao topo do resumo; o campo de observação ficou mais alto. Abaixo de 1500 px tudo continua como antes.',
+        'Espaçamentos do cartão do cliente organizados numa escala só (4, 8, 12, 16 e 24 px).',
+      ],
+    },
+    {
       versao: '1.149.0', data: '03/12/2026',
       mudancas: [
         'Cartão de contato: os campos aparecem na ordem de uso (nome padronizado, responsável financeiro, celular do responsável, celular, telefone, e-mail, cidade/estado e, no canto de baixo à esquerda, o negociador). A Região deixou de aparecer, porque repete a UF.',

@@ -28,6 +28,11 @@
   const POR_PAGINA = 8;
   const CHAVE_FRASES = 'smarttable_retorno_rapido_v1';
   const PREFIXO_RESULTADO = 'btn-resultado-';
+  // Rótulo do cartão de valores (minúsculo, sem acento, espaços colapsados) -> nome estável. Compara o rótulo inteiro: "total" não pode casar com "total vencido".
+  const NOMES_DOS_KPIS = {
+    'total vencido': 'total-vencido', 'vencido negociado': 'vencido-negociado', 'vencido nao negociado': 'vencido-nao-negociado',
+    'atraso atual': 'atraso-atual', 'titulos vencidos': 'titulos-vencidos', 'total a vencer': 'total-a-vencer', 'total': 'total',
+  };
 
   let dialogo = null;
   let listaFrases = null;
@@ -239,21 +244,22 @@
       '.smt-retorno-btn-principal:hover{background:#194d70;}',
       '.smt-retorno-btn-perigo{color:#b42318;border-color:#fecdca;}',
       '[data-smt-retorno-cartao="true"]{width:var(--smt-retorno-cartao-largura,100%)!important;max-width:none!important;margin:0 0 16px!important;margin-left:var(--smt-retorno-cartao-deslocamento,0px)!important;position:static!important;left:auto!important;transform:none!important;padding:14px 18px 16px!important;background:#fff!important;border:1px solid #e2e5ea!important;border-radius:10px!important;box-shadow:none!important;box-sizing:border-box!important;color:#1b2330!important;}',
-      '[data-smt-retorno-resumo="true"]{display:grid!important;grid-template-columns:minmax(220px,300px) minmax(0,1fr)!important;gap:16px!important;align-items:start!important;padding-bottom:14px!important;}',
+      '[data-smt-retorno-resumo="true"]{display:grid!important;grid-template-columns:minmax(220px,300px) minmax(0,1fr)!important;gap:24px!important;align-items:start!important;padding-bottom:20px!important;}',
       '[data-smt-retorno-identificacao="true"] h2{margin:0!important;font-size:17px!important;line-height:1.25!important;font-weight:650!important;color:#1b2330!important;}',
       '[data-smt-retorno-identificacao="true"] p{margin:5px 0 0!important;font-size:12px!important;line-height:1.45!important;color:#556072!important;}',
-      '[data-smt-retorno-kpis="true"]{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;gap:6px!important;margin:0!important;}',
-      '[data-smt-retorno-kpis="true"]>div{min-width:0;padding:6px 8px!important;border:1px solid #e2e5ea!important;border-radius:7px!important;background:#fff!important;text-align:center!important;}',
-      '[data-smt-retorno-kpis="true"]>div>p:first-child{margin:0!important;font-size:11px!important;font-weight:500!important;line-height:1.25!important;color:#556072!important;}',
-      '[data-smt-retorno-kpis="true"]>div>p:last-child{margin:2px 0 0!important;font-size:14px!important;font-weight:650!important;font-variant-numeric:tabular-nums;color:#1b2330!important;}',
-      '[data-smt-retorno-kpi="alerta"]{background:#fdecea!important;border-color:#f2b8b2!important;}[data-smt-retorno-kpi="alerta"]>p{color:#8c1d14!important;}[data-smt-retorno-kpi="alerta"]>p:last-child{font-size:16px!important;color:#b42318!important;}',
-      '[data-smt-retorno-kpi="zero"]{background:#f7f8fa!important;}[data-smt-retorno-kpi="zero"]>p:last-child{color:#7b8596!important;font-weight:500!important;}',
-      '[data-smt-retorno-kpi="aviso"]{background:#fff4dc!important;border-color:#f0d48f!important;}[data-smt-retorno-kpi="aviso"]>p{color:#8a5a00!important;}[data-smt-retorno-kpi="aviso"]>p:last-child{font-size:16px!important;color:#8a5a00!important;}',
-      '[data-smt-retorno-contato="true"]{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(320px,380px)!important;grid-template-rows:min-content 1fr!important;gap:14px!important;margin:0!important;padding:14px 0 0!important;border-top:1px solid #e2e5ea!important;}',
-      '[data-smt-retorno-contato="true"]>[data-smt-retorno-cabecalho="true"]{grid-column:1;grid-row:1;display:flex!important;align-items:center!important;justify-content:flex-start!important;flex-wrap:wrap!important;gap:8px!important;margin:0 0 4px!important;padding:0!important;}',
+      '[data-smt-retorno-kpis="true"]{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;gap:8px!important;margin:0!important;}',
+      /* v1.150.0 (item 14): o seletor leva o ancestral [kpis]>div, senão a regra genérica (mais específica) apagava alerta, aviso e zero. */
+      '[data-smt-retorno-kpis="true"]>div{min-width:0;padding:8px 10px!important;border:1px solid #e2e5ea!important;border-radius:8px!important;background:#fff!important;text-align:left!important;}',
+      '[data-smt-retorno-kpis="true"]>div>p:first-child{margin:0!important;font-size:11.5px!important;font-weight:500!important;text-transform:none!important;letter-spacing:0!important;line-height:1.25!important;color:#556072!important;}',
+      '[data-smt-retorno-kpis="true"]>div>p:last-child{margin:3px 0 0!important;font-size:15px!important;font-weight:650!important;font-variant-numeric:tabular-nums;white-space:nowrap;color:#1b2330!important;}',
+      '[data-smt-retorno-kpis="true"]>div[data-smt-retorno-kpi="alerta"]{background:#fdecea!important;border-color:#f2b8b2!important;}[data-smt-retorno-kpis="true"]>div[data-smt-retorno-kpi="alerta"]>p:first-child{color:#8c1d14!important;}[data-smt-retorno-kpis="true"]>div[data-smt-retorno-kpi="alerta"]>p:last-child{font-size:18px!important;color:#b42318!important;}',
+      '[data-smt-retorno-kpis="true"]>div[data-smt-retorno-kpi="zero"]{background:transparent!important;border-style:dashed!important;border-color:#cfd5de!important;}[data-smt-retorno-kpis="true"]>div[data-smt-retorno-kpi="zero"]>p:last-child{color:#7b8596!important;font-weight:500!important;}',
+      '[data-smt-retorno-kpis="true"]>div[data-smt-retorno-kpi="aviso"]{background:#fff4dc!important;border-color:#f0d48f!important;}[data-smt-retorno-kpis="true"]>div[data-smt-retorno-kpi="aviso"]>p:first-child{color:#7a4f00!important;}[data-smt-retorno-kpis="true"]>div[data-smt-retorno-kpi="aviso"]>p:last-child{font-size:18px!important;color:#7a4f00!important;}',
+      '[data-smt-retorno-contato="true"]{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(320px,380px)!important;grid-template-rows:min-content 1fr!important;gap:12px 24px!important;margin:0!important;padding:20px 0 0!important;border-top:1px solid #e2e5ea!important;}',
+      '[data-smt-retorno-contato="true"]>[data-smt-retorno-cabecalho="true"]{grid-column:1;grid-row:1;display:flex!important;align-items:center!important;justify-content:flex-start!important;flex-wrap:wrap!important;gap:8px!important;min-height:32px!important;margin:0 0 4px!important;padding:0!important;}',
       '[data-smt-retorno-contato="true"]>[data-smt-retorno-cabecalho="true"] h3{font-size:13px!important;letter-spacing:0!important;text-transform:none!important;color:#1b2330!important;margin-right:8px!important;}',
       '[data-smt-retorno-contato="true"]>#smarttable-retorno-layout{grid-column:2;grid-row:1/3;display:block!important;min-width:0!important;}',
-      '[data-smt-retorno-contato="true"]>#perfil-restante{grid-column:1;grid-row:2;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-content:start!important;gap:22px 14px!important;margin:0!important;padding:0!important;border:0!important;}',
+      '[data-smt-retorno-contato="true"]>#perfil-restante{grid-column:1;grid-row:2;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-content:start!important;gap:20px 24px!important;margin:0!important;padding:16px 0 0!important;border:0!important;}',
       '[data-smt-retorno-coluna-esquerda]{display:none!important;}',
       '#smarttable-retorno-coluna-direita{display:block!important;width:100%!important;min-width:0!important;}',
       '#smarttable-retorno-atalhos-linha{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:12px;}',
@@ -323,7 +329,7 @@
       '.smt-retorno-pin-icone{width:14px;height:14px;flex:0 0 auto;}',
       '[data-smt-retorno-grade="true"]{margin:26px 0 0!important;padding:22px 0 0!important;border-top:1px solid #e6e8ec!important;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:24px 28px!important;}',
       '[data-smt-retorno-grade="true"] > div{min-width:0;}',
-      '[data-smt-retorno-grade="true"] > div > p:first-child{margin:0 0 6px!important;font-size:12px!important;font-weight:500!important;letter-spacing:0!important;text-transform:lowercase!important;color:#4b5563!important;line-height:1.4!important;}',
+      '[data-smt-retorno-grade="true"] > div > p:first-child{margin:0 0 4px!important;font-size:12px!important;font-weight:500!important;letter-spacing:0!important;text-transform:lowercase!important;color:#4b5563!important;line-height:1.4!important;}',
       '[data-smt-retorno-grade="true"] > div > p:first-child::first-letter{text-transform:uppercase!important;}',
       '[data-smt-retorno-grade="true"] > div > p:not(:first-child){margin:0!important;min-height:30px;display:flex;align-items:center;gap:6px;min-width:0;font-size:14px!important;font-weight:500!important;color:#13161c!important;line-height:1.45!important;}',
       '[data-smt-retorno-grade="true"] .smt-retorno-valor-linha{display:flex;align-items:center;justify-content:flex-start;gap:10px;min-height:30px;min-width:0;}',
@@ -389,6 +395,29 @@
       '.smt-retorno-atalho-fixado:hover,.smt-retorno-atalho-fixado:focus-visible{background:#e8f1f8!important;border-color:#1f5f8b!important;color:#1b2330!important;outline:none;}',
       '#smarttable-retorno-abrir{font-size:12px!important;height:28px!important;min-height:28px!important;padding:0 8px!important;}',
       '@media(max-width:1100px){[data-smt-retorno-contato="true"]>[data-smt-retorno-cabecalho="true"]{grid-column:1;grid-row:1;}[data-smt-retorno-contato="true"]>#perfil-restante{grid-column:1;grid-row:2;}[data-smt-retorno-contato="true"]>#smarttable-retorno-layout{grid-column:1;grid-row:3;}}',
+      /* v1.150.0 (item 16): espaçamento numa escala só (4, 8, 12, 16, 24). */
+      '#smarttable-retorno-coluna-direita #smarttable-retorno-registro-rapido{padding:16px;gap:12px;}',
+      '#smarttable-retorno-coluna-direita #smarttable-retorno-fixadas-lista{gap:8px;}',
+      '#content-titulos .pbi-filters-bar{padding:12px 24px;gap:8px;}',
+      /* v1.150.0 (itens 17 e 18), só a partir de 1500 px (decisão do usuário, 03/12/2026: abaixo disso os cartões de valores ficam estreitos demais ao lado do painel; entre 1101 e 1499 px o layout de antes continua): o painel do Registro rápido vai para a coluna 2 do cartão inteiro, ao lado do resumo e do contato.
+         O contato vira display:contents (cabeçalho, layout e grade passam a ser itens do grid do cartão); a borda e o respiro dele passam para o cabeçalho. */
+      '@media(min-width:1500px){' +
+        '[data-smt-retorno-kpis="true"]{grid-template-columns:repeat(4,minmax(0,1fr))!important;}' +
+        '[data-smt-retorno-cartao="true"]{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(320px,380px)!important;grid-template-rows:auto auto 1fr;column-gap:24px!important;align-items:start!important;}' +
+        '[data-smt-retorno-cartao="true"]>[data-smt-retorno-resumo="true"]{grid-column:1;grid-row:1;min-width:0!important;}' +
+        '[data-smt-retorno-cartao="true"]>[data-smt-retorno-contato="true"]{display:contents!important;}' +
+        '[data-smt-retorno-contato="true"]>[data-smt-retorno-cabecalho="true"]{grid-column:1;grid-row:2;min-width:0;padding-top:20px!important;border-top:1px solid #e2e5ea!important;}' +
+        '[data-smt-retorno-contato="true"]>#perfil-restante{grid-column:1;grid-row:3;min-width:0!important;}' +
+        '[data-smt-retorno-contato="true"]>#smarttable-retorno-layout{grid-column:2;grid-row:1/span 3;margin:0!important;}' +
+        '[data-smt-retorno-kpis="true"]>div[data-smt-retorno-kpi-nome="total-vencido"]{order:1;}' +
+        '[data-smt-retorno-kpis="true"]>div[data-smt-retorno-kpi-nome="vencido-negociado"]{order:2;}' +
+        '[data-smt-retorno-kpis="true"]>div[data-smt-retorno-kpi-nome="vencido-nao-negociado"]{order:3;}' +
+        '[data-smt-retorno-kpis="true"]>div[data-smt-retorno-kpi-nome="atraso-atual"]{order:4;}' +
+        '[data-smt-retorno-kpis="true"]>div[data-smt-retorno-kpi-nome="titulos-vencidos"]{order:5;}' +
+        '[data-smt-retorno-kpis="true"]>div[data-smt-retorno-kpi-nome="total-a-vencer"]{order:6;}' +
+        '[data-smt-retorno-kpis="true"]>div[data-smt-retorno-kpi-nome="total"]{order:7;}' +
+        '#smarttable-retorno-coluna-direita #smarttable-retorno-registro-rapido textarea{min-height:152px;}' +
+      '}',
     ].join('\n');
     document.head.appendChild(estilo);
   }
@@ -1247,8 +1276,11 @@
         if (indicadores) {
           indicadores.dataset.smtRetornoKpis = 'true';
           Array.from(indicadores.children).forEach(function (indicador) {
-            const rotulo = indicador.querySelector('p:first-child')?.textContent.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '') || '';
+            const rotulo = indicador.querySelector('p:first-child')?.textContent.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim() || '';
             const valor = indicador.querySelector('p:last-child')?.textContent || '';
+            const nomeDoKpi = NOMES_DOS_KPIS[rotulo];
+            if (nomeDoKpi) { if (indicador.dataset.smtRetornoKpiNome !== nomeDoKpi) indicador.dataset.smtRetornoKpiNome = nomeDoKpi; }
+            else if (indicador.dataset.smtRetornoKpiNome !== undefined) delete indicador.dataset.smtRetornoKpiNome;
             if (rotulo.includes('vencido nao negociado') && /[1-9]/.test(valor.replace(/[^\d]/g, ''))) {
               indicador.dataset.smtRetornoKpi = 'alerta';
             } else if (rotulo.includes('atraso atual')) {
