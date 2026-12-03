@@ -27,6 +27,15 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.148.0', data: '03/12/2026',
+      mudancas: [
+        'Registro rápido do cliente: o rótulo "Resultado do contato" fica acima da caixa de escolha, como o "Observação".',
+        '"Frases fixadas" virou um botão com a quantidade e uma seta. Ele começa fechado em cada tela; um clique mostra as frases e outro esconde (também funciona com Enter e Espaço).',
+        'As frases fixadas passam a vir 8 por página (antes eram 5): as setas de página só aparecem quando há mais de 8.',
+        'O título "Frases fixadas" e a ajuda "será salva no histórico" ganharam o mesmo tamanho e peso de letra, sem caixa alta.',
+      ],
+    },
+    {
       versao: '1.147.0', data: '03/12/2026',
       mudancas: [
         'Alt+D com visual novo: o Total recuperado dos dois vira o número grande do topo, com a Meta da semana colada logo abaixo dele. Depois vem uma tabela com Isaac, Bianca e Os dois nas colunas Depósitos, Promessas cumpridas e Total. Número em cinza é "sem movimento".',

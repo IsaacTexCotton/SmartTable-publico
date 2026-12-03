@@ -24,7 +24,8 @@
   const ID_REGISTRO_RAPIDO = 'smarttable-retorno-registro-rapido';
   const ID_ATALHOS_LINHA = 'smarttable-retorno-atalhos-linha';
   const ID_LISTA_FIXADAS = 'smarttable-retorno-fixadas-lista';
-  const POR_PAGINA = 5;
+  const ID_BOTAO_FIXADAS = 'smarttable-retorno-fixadas-botao';
+  const POR_PAGINA = 8;
   const CHAVE_FRASES = 'smarttable_retorno_rapido_v1';
   const PREFIXO_RESULTADO = 'btn-resultado-';
 
@@ -39,6 +40,8 @@
   let idEmEdicao = null;
   let registroEmAndamento = false;
   let paginaFixadas = 0;
+  // v1.148.0: as frases fixadas começam recolhidas em cada tela (o estado vive só na página).
+  let fixadasAbertas = false;
   let observador = null;
 
   function avisar(mensagem) {
@@ -257,10 +260,9 @@
       '#smarttable-retorno-registro-rapido{padding:12px 14px;border:1px solid #e2e5ea;border-radius:8px;background:#f7f8fa;}',
       '.smt-retorno-rapido-titulo{font-size:13px;letter-spacing:0;text-transform:none;color:#1b2330;}',
       '.smt-retorno-rapido-label{display:block;margin:0 0 4px;font-size:12px;font-weight:600;color:#1b2330;}',
-      '.smt-retorno-rapido-ajuda{font-size:11px;font-weight:400;color:#556072;}',
+      '.smt-retorno-rapido-ajuda{font-size:12px;font-weight:400;color:#556072;}',
       '.smt-retorno-rapido-frase{min-height:84px;resize:vertical;}',
       '#smarttable-retorno-fixadas{align-content:start;padding:12px 14px;border:1px solid #e2e5ea;border-radius:8px;background:#fff;}',
-      '.smt-retorno-fixadas-ajuda{margin-left:auto;font-size:11px;font-weight:400;letter-spacing:0;text-transform:none;color:#556072;}',
       '[data-smt-retorno-cabecalho="true"]{display:block!important;margin:0 0 18px!important;padding:0!important;border:0!important;}',
       '[data-smt-retorno-cabecalho="true"] h3{margin:0!important;font-family:inherit!important;font-size:11px!important;font-weight:600!important;letter-spacing:.07em!important;text-transform:uppercase!important;color:#8a919e!important;line-height:1.45!important;}',
       '#smarttable-retorno-layout{display:flex;width:100%;min-width:0;box-sizing:border-box;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:20px 40px;margin:0;}',
@@ -275,9 +277,14 @@
       '#smarttable-retorno-fixadas{width:100%;display:grid;gap:6px;min-width:0;margin:0;}',
       '#smarttable-retorno-fixadas[hidden]{display:none!important;}',
       '.smt-retorno-fixadas-cabecalho{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:16px;margin:0 0 2px;}',
-      '.smt-retorno-fixadas-titulacao{display:flex;align-items:center;gap:8px;min-width:0;font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:#8a919e;}',
-      '.smt-retorno-fixadas-titulacao svg{width:14px;height:14px;}',
-      '.smt-retorno-fixadas-titulo{font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:#8a919e;}',
+      '.smt-retorno-fixadas-titulo{font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;color:#1b2330;}',
+      '.smt-retorno-fixadas-botao{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:0 10px;border:1px solid rgb(208,213,221);border-radius:7px;background:#fff;color:rgb(27,35,48);font-family:inherit;font-size:12px;font-weight:600;line-height:1;cursor:pointer;}',
+      '.smt-retorno-fixadas-botao:hover{border-color:rgb(138,145,158);background:rgb(247,248,250);}',
+      '.smt-retorno-fixadas-botao:focus-visible{outline:2px solid #2f5bea;outline-offset:2px;}',
+      '.smt-retorno-fixadas-seta{width:12px;height:12px;flex:none;color:rgb(85,96,114);transition:transform .15s;}',
+      '.smt-retorno-fixadas-botao[aria-expanded="true"] .smt-retorno-fixadas-seta{transform:rotate(180deg);}',
+      '@media(prefers-reduced-motion:reduce){.smt-retorno-fixadas-seta{transition:none;}}',
+      '#smarttable-retorno-coluna-direita #smarttable-retorno-fixadas-lista[hidden],#smarttable-retorno-paginacao[hidden]{display:none!important;}',
       '.smt-retorno-fixadas-contador{min-width:20px;height:18px;padding:0 6px;border-radius:9px;background:#edf2ff;color:#2f5bea;display:inline-grid;place-items:center;font-size:11px;font-weight:600;letter-spacing:0;}',
       '#smarttable-retorno-paginacao{display:flex;align-items:center;justify-content:flex-end;gap:3px;flex:0 0 auto;}',
       '.smt-retorno-pagina{min-width:24px;height:24px;padding:0 5px!important;font-size:14px!important;line-height:1!important;border-radius:6px!important;}',
@@ -296,12 +303,11 @@
       '#smarttable-retorno-coluna-direita #smarttable-retorno-registro-rapido{padding:12px 14px;border:1px solid #e2e5ea;border-radius:8px;background:#f7f8fa;}',
       '#smarttable-retorno-coluna-direita #smarttable-retorno-registro-rapido .smt-retorno-rapido-titulo{font-size:13px;letter-spacing:0;text-transform:none;color:#1b2330;}',
       '#smarttable-retorno-coluna-direita #smarttable-retorno-registro-rapido .smt-retorno-rapido-label{display:block;margin:0 0 4px;font-size:12px;font-weight:600;color:#1b2330;}',
-      '#smarttable-retorno-coluna-direita #smarttable-retorno-registro-rapido .smt-retorno-rapido-ajuda{font-size:11px;font-weight:400;color:#556072;}',
+      '#smarttable-retorno-coluna-direita #smarttable-retorno-registro-rapido .smt-retorno-rapido-ajuda{font-size:12px;font-weight:400;color:#556072;}',
       '#smarttable-retorno-coluna-direita #smarttable-retorno-registro-rapido textarea{min-height:84px;resize:vertical;}',
       '#smarttable-retorno-coluna-direita #smarttable-retorno-registro-rapido .smt-retorno-rapido-acoes{display:flex;justify-content:flex-end;align-items:center;gap:8px;}',
       '#smarttable-retorno-coluna-direita #smarttable-retorno-registro-rapido select:focus-visible,#smarttable-retorno-coluna-direita #smarttable-retorno-registro-rapido textarea:focus-visible,#smarttable-retorno-coluna-direita #smarttable-retorno-fixadas .smt-retorno-atalho-fixado:focus-visible{outline:3px solid #7fb2d6;outline-offset:2px;}',
       '#smarttable-retorno-coluna-direita #smarttable-retorno-fixadas{align-content:start;justify-items:stretch;padding:12px 14px;border:1px solid #e2e5ea;border-radius:8px;background:#fff;}',
-      '#smarttable-retorno-coluna-direita #smarttable-retorno-fixadas .smt-retorno-fixadas-ajuda{margin-left:auto;font-size:11px;font-weight:400;letter-spacing:0;text-transform:none;color:#556072;}',
       '#smarttable-retorno-coluna-direita #smarttable-retorno-fixadas-lista{grid-template-columns:minmax(0,1fr);}',
       '#smarttable-retorno-coluna-direita #smarttable-retorno-fixadas .smt-retorno-sem-fixadas{margin:0;padding:9px;border:1px dashed #e2e5ea;border-radius:7px;color:#556072;font-size:12px;}',
       '@media(max-width:760px){#smarttable-retorno-coluna-direita #smarttable-retorno-atalhos-linha{grid-template-columns:minmax(0,1fr);}}',
@@ -355,14 +361,12 @@
       '#smarttable-retorno-coluna-direita #smarttable-retorno-atalhos-linha{display:block!important;width:100%;min-width:0;}',
       '#smarttable-retorno-coluna-direita #smarttable-retorno-registro-rapido{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-content:start;width:100%;min-width:0;}',
       '#smarttable-retorno-coluna-direita #smarttable-retorno-registro-rapido .smt-retorno-rapido-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 2px;}',
-      '#smarttable-retorno-coluna-direita #smarttable-retorno-registro-rapido .smt-retorno-rapido-resultado-linha{display:grid;grid-template-columns:62px minmax(0,1fr);align-items:center;gap:8px;min-width:0;}',
+      '#smarttable-retorno-coluna-direita #smarttable-retorno-registro-rapido .smt-retorno-rapido-resultado-linha{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:4px;min-width:0;}',
       '#smarttable-retorno-coluna-direita #smarttable-retorno-registro-rapido .smt-retorno-rapido-resultado-linha label{margin:0;}',
       '#smarttable-retorno-coluna-direita #smarttable-retorno-registro-rapido .smt-retorno-rapido-resultado-linha select{min-width:0;margin:0;}',
       '#smarttable-retorno-coluna-direita #smarttable-retorno-registro-rapido .smt-retorno-rapido-acoes{display:flex;justify-content:flex-end;align-items:center;gap:8px;}',
       '#smarttable-retorno-coluna-direita #smarttable-retorno-fixadas{display:grid!important;gap:6px;align-content:start;justify-items:stretch;width:100%;min-width:0;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;margin:0;}',
       '#smarttable-retorno-coluna-direita #smarttable-retorno-fixadas .smt-retorno-fixadas-cabecalho{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;min-height:0;margin:0;}',
-      '#smarttable-retorno-coluna-direita #smarttable-retorno-fixadas .smt-retorno-fixadas-titulacao{display:flex;align-items:center;gap:5px;min-width:0;}',
-      '#smarttable-retorno-coluna-direita #smarttable-retorno-fixadas .smt-retorno-fixadas-ajuda{display:none;}',
       '#smarttable-retorno-coluna-direita #smarttable-retorno-fixadas-lista{display:flex!important;flex-wrap:wrap;align-items:flex-start;justify-content:flex-start;gap:6px;width:100%;min-width:0;}',
       '#smarttable-retorno-coluna-direita #smarttable-retorno-fixadas-lista .smt-retorno-sem-fixadas{flex:1 1 100%;margin:0;padding:8px;border:1px dashed #e2e5ea;border-radius:7px;color:#556072;font-size:12px;}',
       '#smarttable-retorno-coluna-direita #smarttable-retorno-registro-rapido textarea{min-height:56px;resize:vertical;}',
@@ -372,7 +376,6 @@
       '.smt-retorno-atalho-fixado:hover,.smt-retorno-atalho-fixado:focus-visible{background:#e8f1f8!important;border-color:#1f5f8b!important;color:#1b2330!important;outline:none;}',
       '#smarttable-retorno-abrir{font-size:12px!important;height:28px!important;min-height:28px!important;padding:0 8px!important;}',
       '@media(max-width:1100px){[data-smt-retorno-contato="true"]>[data-smt-retorno-cabecalho="true"]{grid-column:1;grid-row:1;}[data-smt-retorno-contato="true"]>#perfil-restante{grid-column:1;grid-row:2;}[data-smt-retorno-contato="true"]>#smarttable-retorno-layout{grid-column:1;grid-row:3;}}',
-      '@media(max-width:760px){#smarttable-retorno-coluna-direita #smarttable-retorno-registro-rapido .smt-retorno-rapido-resultado-linha{grid-template-columns:minmax(0,1fr);gap:4px;}}',
     ].join('\n');
     document.head.appendChild(estilo);
   }
@@ -464,6 +467,23 @@
   function cancelarFormulario() {
     limparFormulario();
     caixaFormulario.hidden = true;
+  }
+
+  function iconeSetaFixadas() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2.4');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.classList.add('smt-retorno-fixadas-seta');
+    const caminho = document.createElementNS(ns, 'path');
+    caminho.setAttribute('d', 'm6 9 6 6 6-6');
+    svg.appendChild(caminho);
+    return svg;
   }
 
   function iconeAlfinete() {
@@ -702,18 +722,23 @@
     const totalPaginas = Math.max(1, Math.ceil(frases.length / POR_PAGINA));
     paginaFixadas = Math.max(0, Math.min(paginaFixadas, totalPaginas - 1));
 
-    // O título, a contagem e a paginação dividem a mesma linha para economizar altura.
+    // v1.148.0: o botão recolhível (título, contagem e seta) dividem a linha com a paginação.
     const cabecalho = elemento('div', 'smt-retorno-fixadas-cabecalho');
-    const titulacao = elemento('div', 'smt-retorno-fixadas-titulacao');
-    const pinTitulo = elemento('span', 'smt-retorno-pin-wrap');
-    pinTitulo.appendChild(iconeAlfinete());
-    titulacao.appendChild(pinTitulo);
-    titulacao.appendChild(elemento('span', 'smt-retorno-fixadas-titulo', 'Frases fixadas'));
+    const botaoFixadas = elemento('button', 'smt-retorno-fixadas-botao');
+    botaoFixadas.type = 'button';
+    botaoFixadas.id = ID_BOTAO_FIXADAS;
+    botaoFixadas.setAttribute('aria-controls', ID_LISTA_FIXADAS);
+    botaoFixadas.appendChild(elemento('span', 'smt-retorno-fixadas-titulo', 'Frases fixadas'));
     const contador = elemento('span', 'smt-retorno-fixadas-contador', String(frases.length));
     contador.setAttribute('aria-label', frases.length + ' frases fixadas');
-    titulacao.appendChild(contador);
-    titulacao.appendChild(elemento('span', 'smt-retorno-fixadas-ajuda', 'Clique para inserir (não registra)'));
-    cabecalho.appendChild(titulacao);
+    botaoFixadas.appendChild(contador);
+    botaoFixadas.appendChild(iconeSetaFixadas());
+    // Alterna no lugar, sem redesenhar: o foco do teclado fica no botão.
+    botaoFixadas.addEventListener('click', function () {
+      fixadasAbertas = !fixadasAbertas;
+      sincronizarEstadoFixadas(container);
+    });
+    cabecalho.appendChild(botaoFixadas);
 
     if (totalPaginas > 1) {
       const paginacao = elemento('div', '');
@@ -775,6 +800,16 @@
       lista.appendChild(atalho);
     });
     container.appendChild(lista);
+    sincronizarEstadoFixadas(container);
+  }
+
+  function sincronizarEstadoFixadas(container) {
+    const botao = container.querySelector('#' + ID_BOTAO_FIXADAS);
+    if (botao) botao.setAttribute('aria-expanded', fixadasAbertas ? 'true' : 'false');
+    const lista = container.querySelector('#' + ID_LISTA_FIXADAS);
+    if (lista) lista.hidden = !fixadasAbertas;
+    const paginacao = container.querySelector('#smarttable-retorno-paginacao');
+    if (paginacao) paginacao.hidden = !fixadasAbertas;
   }
 
   function alternarFixacao(frase) {
