@@ -19,15 +19,25 @@
  * então a soma sai da lista GET /api/crm/promessas (a da tela /crm/promessas):
  *   - entram CUMPRIDA, PARCIAL e CUMPRIDA_PARCIAL (valor pago; nas parciais, o
  *     efetivamente pago);
- *   - a semana é a do DIA DO PAGAMENTO estimado (abaixo). Limite conhecido:
- *     verificar de novo uma parcial move o valor de semana;
- *   - o crédito é de quem CRIOU a promessa (`usuarioCriacao`, "ISAAC.03876");
- *   - a busca vai de DIAS_RETROATIVOS antes do início da semana até
- *     DIAS_ADIANTE depois da sexta (promessa agendada para a frente e paga
- *     antes tem data prometida fora da semana). Verificação de promessa mais
- *     antiga que isso fica de fora: aumente DIAS_RETROATIVOS.
+ *   - o crédito é de quem CRIOU a promessa (`usuarioCriacao`, "ISAAC.03876").
  *
- * DATA DO PAGAMENTO (decisão do usuário): o CRM não guarda o dia do pagamento.
+ * DOIS CRITÉRIOS DE SEMANA, um por painel (decisão do usuário, 02/12/2026):
+ *   - ALT+D (buscarPromessasPrometidasNaSemana, v1.146.0): a semana da DATA
+ *     PROMETIDA, igual ao cartão "Cumpridas" da tela Promessas. A lista pede só
+ *     sábado a sexta (`dataInicio`/`dataFim` filtram a data prometida), então
+ *     abre rápido. Promessa prometida antes da semana e paga nela NÃO entra.
+ *   - ALT+M (buscarPromessasDaSemana, Módulo 23): a semana do DIA DO PAGAMENTO
+ *     estimado (abaixo). A busca vai de DIAS_RETROATIVOS antes do início da
+ *     semana até DIAS_ADIANTE depois da sexta (promessa agendada para a frente
+ *     e paga antes tem data prometida fora da semana). Verificação de promessa
+ *     mais antiga que isso fica de fora: aumente DIAS_RETROATIVOS. Limite
+ *     conhecido: verificar de novo uma parcial move o valor de semana.
+ *
+ * CACHE: o painel guarda a leitura completa por CACHE_MS (5 min), por semana e
+ * dia de abertura; abrir de novo ou trocar de semana nesse prazo não consulta o
+ * CRM. O botão "Atualizar" ignora o cache. Erro nunca é guardado.
+ *
+ * DATA DO PAGAMENTO (só do Alt+M; decisão do usuário): o CRM não guarda o dia do pagamento.
  * A verificação é automática, de madrugada, no dia útil DEPOIS do pagamento
  * (diagnóstico do usuário: 95% de um só verificador, 90% entre 0h e 7h). Então
  * o pagamento é estimado como o DIA ÚTIL ANTERIOR à verificação (fim de semana
@@ -36,8 +46,9 @@
  * A data da verificação sozinha NÃO decide a semana.
  *
  * PROMESSAS FEITAS HOJE: bloco à parte com quantidade e valor PROMETIDO das
- * promessas CRIADAS hoje (`dataCriacao`), de qualquer status e data prometida,
- * no nome de quem criou. É dinheiro prometido: NÃO entra no Total recuperado.
+ * promessas CRIADAS hoje (`dataCriacao`), de qualquer status, no nome de quem
+ * criou. No Alt+D (desde a v1.146.0) só as com data prometida na semana, porque a
+ * lista vem limitada a ela. É dinheiro prometido: NÃO entra no Total recuperado.
  * O valor pode incluir juros e multa (como no CRM).
  *
  * ONDE COLAR: depois do Módulo 0 (usa semanaSabadoASexta, dataIso,
@@ -77,7 +88,7 @@
       {
         chave: 'promessasCumpridas',
         rotulo: 'Promessas cumpridas',
-        detalhe: 'recuperado por promessas (pagamento estimado: dia útil anterior à verificação)',
+        detalhe: 'recuperado por promessas prometidas na semana (como a tela Promessas)',
         // Não vem do consolidado: ver "PROMESSAS CUMPRIDAS" no cabeçalho.
         origem: 'promessasVerificadas',
       },
@@ -95,7 +106,12 @@
       DIAS_ADIANTE: 90,
       // Cumprida + o efetivamente pago das parciais (definição do usuário).
       STATUS_QUE_ENTRAM: ['CUMPRIDA', 'PARCIAL', 'CUMPRIDA_PARCIAL'],
+      // Detalhes lidos ao mesmo tempo (promessa que veio sem valor pago na lista).
+      DETALHES_EM_PARALELO: 5,
     },
+
+    // Quanto tempo o painel reaproveita o que já leu (abrir de novo, trocar de semana).
+    CACHE_MS: 5 * 60 * 1000,
   };
 
   const CORES = {
@@ -243,19 +259,30 @@
   }
 
   /**
+   * Critério do Alt+D desde a v1.146.0 (igual ao da tela Promessas): status que entra +
+   * DATA PROMETIDA dentro da semana. Não olha a verificação nem o dia do pagamento.
+   */
+  function promessaPrometidaNaSemana(item, semana) {
+    if (!CONFIG_RECEBIDO.PROMESSAS.STATUS_QUE_ENTRAM.includes(item?.status)) return false;
+    const dia = String(item?.dataPrometida ?? '').slice(0, 10);
+    return /^\d{4}-\d{2}-\d{2}$/.test(dia) && dia >= semana.inicioIso && dia <= semana.fimIso;
+  }
+
+  /**
    * Soma, por pessoa, o valor pago das promessas que entram na semana.
    * Função pura: separada da rede pra ser testada sem navegador.
    *
    * @param {object[]} itens Promessas da lista da API.
    * @param {{inicioIso: string, fimIso: string}} semana
    * @param {Object<string, number>} [valoresDoDetalhe] valorPago lido no detalhe (por id), pra quem veio sem valor na lista.
+   * @param {(item: object, semana: object) => boolean} [criterio] Quem entra; padrão: o dia estimado do pagamento (Alt+M).
    * @returns {{porPessoa: {nome: string, valor: number, quantidade: number, presente: boolean}[], semValor: number}}
    */
-  function apurarPromessas(itens, semana, valoresDoDetalhe = {}) {
+  function apurarPromessas(itens, semana, valoresDoDetalhe = {}, criterio = promessaEntraNaSemana) {
     const porPessoa = CONFIG_RECEBIDO.PESSOAS.map((nome) => ({ nome, valor: 0, quantidade: 0, presente: false }));
     let semValor = 0;
     (Array.isArray(itens) ? itens : []).forEach((item) => {
-      if (!promessaEntraNaSemana(item, semana)) return;
+      if (!criterio(item, semana)) return;
       // Crédito de quem CRIOU a promessa (decisão do usuário), não de quem verificou.
       const pessoa = porPessoa.find((p) => p.nome === util()?.primeiroNomeDeUsuario(item.usuarioCriacao));
       if (!pessoa) return;
@@ -311,6 +338,44 @@
     ate.setDate(ate.getDate() + c.DIAS_ADIANTE);
     const ateIso = util().dataIso(ate);
 
+    const itens = await buscarListaPromessas(desdeIso, ateIso);
+    const valoresDoDetalhe = await lerValoresDoDetalhe(itens, semana, promessaEntraNaSemana);
+    return {
+      ...apurarPromessas(itens, semana, valoresDoDetalhe),
+      feitasHoje: apurarPromessasFeitasNoDia(itens, util().dataIso(hoje)),
+    };
+  }
+
+  /**
+   * Busca na API as promessas PROMETIDAS na semana (critério do Alt+D desde a v1.146.0,
+   * o mesmo da tela Promessas): a lista pede só sábado a sexta, sem janela larga.
+   * O Alt+M não usa esta função: ele segue em buscarPromessasDaSemana.
+   *
+   * @param {{inicioIso: string, fimIso: string}} semana
+   * @param {Date} [hoje] Padrão: agora (o dia das "promessas feitas hoje").
+   * @returns {Promise<{porPessoa: object[], semValor: number, feitasHoje: object}>}
+   * @throws {Error} Com mensagem já legível pra tela.
+   */
+  async function buscarPromessasPrometidasNaSemana(semana, hoje = new Date()) {
+    if (!dataDeIso(semana?.inicioIso) || !dataDeIso(semana?.fimIso)) throw new Error('Período inválido para a busca de promessas.');
+    const itens = await buscarListaPromessas(semana.inicioIso, semana.fimIso);
+    const valoresDoDetalhe = await lerValoresDoDetalhe(itens, semana, promessaPrometidaNaSemana);
+    return {
+      ...apurarPromessas(itens, semana, valoresDoDetalhe, promessaPrometidaNaSemana),
+      feitasHoje: apurarPromessasFeitasNoDia(itens, util().dataIso(hoje)),
+    };
+  }
+
+  /**
+   * Lê a lista de promessas do CRM com data prometida entre duas datas, página por página.
+   *
+   * @param {string} desdeIso AAAA-MM-DD.
+   * @param {string} ateIso AAAA-MM-DD.
+   * @returns {Promise<object[]>}
+   * @throws {Error} Com mensagem já legível pra tela.
+   */
+  async function buscarListaPromessas(desdeIso, ateIso) {
+    const c = CONFIG_RECEBIDO.PROMESSAS;
     const itens = [];
     let completo = false;
     for (let pagina = 0; pagina < c.MAX_PAGINAS && !completo; pagina += 1) {
@@ -328,20 +393,36 @@
     }
     // Melhor recusar do que somar só parte da lista e mostrar como se fosse tudo.
     if (!completo) throw new Error(`Há promessas demais na janela (mais de ${c.MAX_PAGINAS * c.TAMANHO_PAGINA}): a soma ficaria incompleta.`);
+    return itens;
+  }
 
-    // Quem entra na semana mas veio sem valor pago na lista: lê o detalhe (uma promessa por vez).
-    const valoresDoDetalhe = {};
-    for (const item of itens) {
-      if (!promessaEntraNaSemana(item, semana) || typeof item.valorPago === 'number') continue;
-      try {
-        const detalhe = await buscarJson(`${c.ENDPOINT}/${encodeURIComponent(item.id)}`);
-        if (typeof detalhe?.data?.valorPago === 'number') valoresDoDetalhe[item.id] = detalhe.data.valorPago;
-      } catch (_) { /* fica sem valor e é contada em semValor */ }
-    }
-    return {
-      ...apurarPromessas(itens, semana, valoresDoDetalhe),
-      feitasHoje: apurarPromessasFeitasNoDia(itens, util().dataIso(hoje)),
+  /**
+   * Quem entra na conta mas veio sem valor pago na lista: lê o detalhe da promessa,
+   * até DETALHES_EM_PARALELO por vez. Falha num detalhe deixa a promessa sem valor
+   * (ela é contada em semValor por apurarPromessas).
+   *
+   * @param {object[]} itens Promessas da lista.
+   * @param {{inicioIso: string, fimIso: string}} semana
+   * @param {(item: object, semana: object) => boolean} criterio Quem entra na conta.
+   * @returns {Promise<Object<string, number>>} valorPago lido, por id.
+   */
+  async function lerValoresDoDetalhe(itens, semana, criterio) {
+    const c = CONFIG_RECEBIDO.PROMESSAS;
+    const fila = itens.filter((item) => criterio(item, semana) && typeof item.valorPago !== 'number');
+    const valores = {};
+    let proximo = 0;
+    const trabalhador = async () => {
+      while (proximo < fila.length) {
+        const item = fila[proximo];
+        proximo += 1;
+        try {
+          const detalhe = await buscarJson(`${c.ENDPOINT}/${encodeURIComponent(item.id)}`);
+          if (typeof detalhe?.data?.valorPago === 'number') valores[item.id] = detalhe.data.valorPago;
+        } catch (_) { /* fica sem valor e é contada em semValor */ }
+      }
     };
+    await Promise.all(Array.from({ length: Math.min(c.DETALHES_EM_PARALELO, fila.length) }, trabalhador));
+    return valores;
   }
 
   /**
@@ -374,7 +455,7 @@
    *
    * @param {object} dados O `data` do consolidado.
    * @param {{porPessoa: object[], semValor?: number}|{erro: string}} [promessas] A apuração de
-   *   promessas (buscarPromessasDaSemana). Com `erro`, a métrica aparece como indisponível
+   *   promessas (buscarPromessasPrometidasNaSemana). Com `erro`, a métrica aparece como indisponível
    *   e o total NÃO é mostrado (melhor nada do que um total que esconde parte). Ausente =
    *   sem promessas (zero por ausência), como nos testes puros.
    * @returns {{metricas: object[], pessoas: string[]}}
@@ -452,6 +533,17 @@
     painelEl = null;
   }
 
+  const textoPeriodo = (semana) =>
+    `${semana.inicio.toLocaleDateString('pt-BR')} (sáb) a ${semana.fim.toLocaleDateString('pt-BR')} (sex)`;
+
+  /** Acrescenta ao período a hora em que os números foram lidos do CRM (a original, se vieram do cache). */
+  function marcarHoraDaLeitura(semana, quando) {
+    const periodo = painelEl?.querySelector('[data-papel="periodo"]');
+    if (!periodo) return;
+    const hora = new Date(quando).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    periodo.textContent = `${textoPeriodo(semana)} · atualizado às ${hora}`;
+  }
+
   /** @returns {HTMLElement} O corpo, que é trocado quando os dados chegam. */
   function criarEsqueleto(semana, anterior = false) {
     painelEl = document.createElement('div');
@@ -489,13 +581,29 @@
       padding: '3px 8px', fontSize: '12px', cursor: 'pointer', whiteSpace: 'nowrap',
     });
     alternar.addEventListener('click', () => { semanaAnterior = !anterior; abrirPainel(); });
-    cabecalho.appendChild(alternar);
+
+    const atualizar = document.createElement('button');
+    atualizar.type = 'button';
+    atualizar.dataset.papel = 'atualizar';
+    atualizar.textContent = '↻ Atualizar';
+    atualizar.setAttribute('aria-label', 'Atualizar os números, consultando o CRM de novo');
+    Object.assign(atualizar.style, {
+      border: `1px solid ${CORES.borda}`, background: CORES.fundo, color: CORES.texto, borderRadius: '6px',
+      padding: '3px 8px', fontSize: '12px', cursor: 'pointer', whiteSpace: 'nowrap',
+    });
+    // Mantém a semana que está na tela e ignora o que já foi lido.
+    atualizar.addEventListener('click', () => { semanaAnterior = anterior; abrirPainel({ forcar: true }); });
+
+    const botoes = criarDiv('', { display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'flex-end' });
+    botoes.appendChild(atualizar);
+    botoes.appendChild(alternar);
+    cabecalho.appendChild(botoes);
     painelEl.appendChild(cabecalho);
 
-    const periodo = criarDiv(
-      `${semana.inicio.toLocaleDateString('pt-BR')} (sáb) a ${semana.fim.toLocaleDateString('pt-BR')} (sex)`,
-      { color: CORES.apagado, fontSize: '11.5px', marginTop: '2px', paddingBottom: '8px', borderBottom: `1px solid ${CORES.linha}` }
-    );
+    const periodo = criarDiv(textoPeriodo(semana), {
+      color: CORES.apagado, fontSize: '11.5px', marginTop: '2px', paddingBottom: '8px', borderBottom: `1px solid ${CORES.linha}`,
+    });
+    periodo.dataset.papel = 'periodo';
     painelEl.appendChild(periodo);
 
     const corpo = criarDiv('', { paddingTop: '4px' });
@@ -640,7 +748,7 @@
     const u = util();
     const bloco = criarDiv('', { marginTop: '14px', paddingTop: '10px', borderTop: `1px solid ${CORES.linha}` });
     bloco.appendChild(criarDiv('Promessas feitas hoje', { color: CORES.tinta, fontWeight: '600', fontSize: '13px' }));
-    bloco.appendChild(criarDiv('criadas hoje, pelo valor prometido (não é dinheiro que entrou)', {
+    bloco.appendChild(criarDiv('criadas hoje com data prometida até sexta, pelo valor prometido (não é dinheiro que entrou)', {
       color: CORES.apagado, fontSize: '11px', marginBottom: '6px',
     }));
     if (feitas.erro) {
@@ -685,7 +793,35 @@
     if (!anterior) corpo.appendChild(criarBlocoFeitasHoje(resumo.feitasHoje));
   }
 
-  async function abrirPainel() {
+  // O que já foi lido, por semana e dia de abertura (a virada do dia troca a chave). Só leituras
+  // completas entram: erro nunca fica guardado. É só do painel; o Alt+M não usa.
+  const cacheLeituras = new Map();
+
+  function leituraEmCache(chave) {
+    const guardada = cacheLeituras.get(chave);
+    if (!guardada) return null;
+    if (relogio.agora().getTime() - guardada.quando >= CONFIG_RECEBIDO.CACHE_MS) {
+      cacheLeituras.delete(chave);
+      return null;
+    }
+    return guardada;
+  }
+
+  /**
+   * @param {number} quando Hora em que a leitura COMEÇOU (é a hora que o painel mostra).
+   *   Uma leitura mais velha que a já guardada (resposta lenta que chega depois de um Atualizar) não sobrescreve.
+   */
+  function guardarLeitura(chave, quando, dados, promessas) {
+    const agora = relogio.agora().getTime();
+    cacheLeituras.forEach((v, k) => { if (agora - v.quando >= CONFIG_RECEBIDO.CACHE_MS) cacheLeituras.delete(k); });
+    if ((cacheLeituras.get(chave)?.quando ?? -Infinity) >= quando) return;
+    cacheLeituras.set(chave, { quando, dados, promessas });
+  }
+
+  /**
+   * @param {{forcar?: boolean}} [opcoes] `forcar` ignora o que já foi lido (botão Atualizar).
+   */
+  async function abrirPainel({ forcar = false } = {}) {
     window.__smartTableUtil?.fecharOutrosPaineis?.('recebidoSemana');
 
     const u = util();
@@ -713,6 +849,15 @@
     // Trocar de semana pelo botão refaz o painel (o de antes sai sem devolver nada a ninguém).
     if (painelEl) { painelEl.remove(); painelEl = null; }
     const corpo = criarEsqueleto(semana, anterior);
+
+    // Já lido há pouco (e sem pedido de atualizar): desenha na hora, sem consultar o CRM.
+    const chave = `${semana.inicioIso}|${hojeIso}`;
+    const guardada = forcar ? null : leituraEmCache(chave);
+    if (guardada) {
+      desenharResumo(corpo, montarResumo(guardada.dados, guardada.promessas), { semanaAnterior: anterior, semana, hojeIso });
+      marcarHoraDaLeitura(semana, guardada.quando);
+      return;
+    }
     corpo.appendChild(criarDiv('Consultando o CRM...', { color: CORES.apagado, padding: '6px 0' }));
 
     try {
@@ -720,8 +865,12 @@
       // aparecem e as promessas mostram o erro (nunca um zero no lugar).
       const [rDados, rPromessas] = await Promise.allSettled([
         buscarConsolidado(semana.inicioIso, semana.fimIso),
-        buscarPromessasDaSemana(semana, relogio.agora()),
+        buscarPromessasPrometidasNaSemana(semana, agora),
       ]);
+      // Só a leitura completa fica guardada, mesmo que o painel tenha sido fechado enquanto vinha.
+      if (rDados.status === 'fulfilled' && rPromessas.status === 'fulfilled') {
+        guardarLeitura(chave, agora.getTime(), rDados.value, rPromessas.value);
+      }
       // O painel pode ter sido fechado enquanto a resposta vinha.
       if (!painelEl || !corpo.isConnected) return;
       if (rDados.status === 'rejected') throw rDados.reason;
@@ -733,11 +882,12 @@
         promessas = { erro: `Não consegui ler as promessas: ${rPromessas.reason?.message ?? 'erro desconhecido'}` };
       }
       desenharResumo(corpo, montarResumo(rDados.value, promessas), { semanaAnterior: anterior, semana, hojeIso });
+      if (!promessas.erro) marcarHoraDaLeitura(semana, agora.getTime());
     } catch (erro) {
       if (!painelEl || !corpo.isConnected) return;
       corpo.textContent = '';
       corpo.appendChild(criarDiv(erro.message, { color: CORES.erro, lineHeight: '1.5', padding: '6px 0' }));
-      corpo.appendChild(criarDiv('Alt+D de novo pra tentar outra vez.', { color: CORES.apagado, fontSize: '11px' }));
+      corpo.appendChild(criarDiv('Clique em Atualizar pra tentar outra vez.', { color: CORES.apagado, fontSize: '11px' }));
       console.warn('[Recebido na semana]', erro);
     }
   }
@@ -764,11 +914,15 @@
     abrirPainel,
     fecharPainel,
     estaAberto: () => painelEl !== null,
+    // Esquece o que o painel já leu (os testes com relógio fixo conferem a URL pedida).
+    limparCache: () => cacheLeituras.clear(),
     buscarConsolidado,
     buscarPromessasDaSemana,
+    buscarPromessasPrometidasNaSemana,
     apurarPromessas,
     apurarPromessasFeitasNoDia,
     promessaEntraNaSemana,
+    promessaPrometidaNaSemana,
     diaUtilAnteriorIso,
     ehDiaUtilIso,
     diaDoPagamentoDaPromessa,

@@ -566,7 +566,7 @@
       if (p?.erro) return `indisponível (${p.erro})`;
       return p.semValor > 0 ? `${moeda(p.valor)} (+${p.semValor} sem valor lido)` : moeda(p.valor);
     };
-    bloco.appendChild(criarTitulo('Resultado', 'da API do CRM (a mesma do Alt+D) · recuperado = depósitos + promessas cumpridas pelo dia do pagamento, como no Alt+D · tudo o que você recebeu, sem o filtro de 2º–20º dia'));
+    bloco.appendChild(criarTitulo('Resultado', 'da API do CRM (a mesma do Alt+D) · recuperado = depósitos + promessas cumpridas pelo dia do pagamento · tudo o que você recebeu, sem o filtro de 2º–20º dia'));
     bloco.appendChild(criarTabela(
       ['', `Semana (${ddmm(resultados[0].inicioIso)}–${ddmm(resultados[0].fimIso)})`, `Mês (desde ${ddmm(resultados[1].inicioIso)})`],
       [

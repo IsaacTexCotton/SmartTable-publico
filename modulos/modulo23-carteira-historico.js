@@ -512,8 +512,9 @@
    * Resultado de um período para as PESSOAS. Cumprimento por VALOR, só
    * entre as decididas: cumprido / (cumprido + quebrado).
    *
-   * RECUPERADO: as promessas cumpridas vêm de `pagas` -- a MESMA apuração do
-   * Alt+D (Módulo 10), pelo dia estimado do pagamento. O `cumprido` do
+   * RECUPERADO: as promessas cumpridas vêm de `pagas` -- a apuração do Módulo 10
+   * (buscarPromessasDaSemana) pelo dia estimado do pagamento; o Alt+D, desde a
+   * v1.146.0, conta pela data prometida e não usa mais esta. O `cumprido` do
    * consolidado agrupa pela data da promessa (outro número, mesmo rótulo) e
    * fica só na taxa de cumprimento, que é por promessa.
    * @param {object} dados O `data` do consolidado.
@@ -574,8 +575,8 @@
   }
 
   /**
-   * Promessas cumpridas no período pelo critério do Alt+D (dia estimado do
-   * pagamento), só das PESSOAS. Nunca lança: erro vira `{erro}` e o painel
+   * Promessas cumpridas no período pelo dia estimado do pagamento (regra
+   * própria do Alt+M; o Alt+D conta pela data prometida desde a v1.146.0), só das PESSOAS. Nunca lança: erro vira `{erro}` e o painel
    * mostra "indisponível" no lugar do número.
    */
   async function cumpridasPeloPagamento(periodo) {

@@ -27,6 +27,16 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.146.0', data: '02/12/2026',
+      mudancas: [
+        'Alt+D mais rápido: o painel "Entrou na semana" agora pede ao CRM só as promessas da semana (sábado a sexta), em vez de uma janela de cinco meses. Reabrir o painel ou trocar de semana em até 5 minutos mostra os números na hora, sem consultar o CRM de novo.',
+        'Novo botão "↻ Atualizar" no painel: consulta o CRM de novo e mantém a semana que está na tela. O painel mostra "atualizado às HH:MM" ao lado do período. Se a leitura falhar, é o botão que tenta outra vez (antes o texto mandava apertar Alt+D, que só fechava o painel).',
+        'MUDANÇA NA CONTA: as "Promessas cumpridas" do Alt+D passam a contar pela semana da DATA PROMETIDA, igual ao cartão "Cumpridas" da tela Promessas do CRM. Uma promessa prometida antes do sábado e paga dentro da semana deixa de entrar nessa semana; antes ela entrava pelo dia estimado do pagamento. O Total recuperado e a Meta da semana seguem essa conta.',
+        '"Promessas feitas hoje" agora conta só as criadas hoje com data prometida dentro da semana (até sexta).',
+        'O Alt+M (Carteira, aba Resultado) NÃO mudou: continua contando pelo dia estimado do pagamento, então os números dos dois painéis podem diferir para a mesma semana.',
+      ],
+    },
+    {
       versao: '1.145.0', data: '01/12/2026',
       mudancas: [
         'Removidos os Contatos do Google, a pedido: o Alt+J (carregar o CSV exportado e sugerir o responsável financeiro), o botão "Contatos do Google" da lista de clientes (checkup e CSV de novos contatos), o corretor de CSV e a sincronização direta com a People API do Google. O Alt+J deixa de existir.',
