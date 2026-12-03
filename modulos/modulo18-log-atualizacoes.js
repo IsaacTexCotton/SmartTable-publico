@@ -27,6 +27,12 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.153.0', data: '03/12/2026',
+      mudancas: [
+        'O aviso "SmartTable vX ✓" no canto da tela aparece só na primeira vez que uma versão nova carrega; nos F5 seguintes, não.',
+      ],
+    },
+    {
       versao: '1.152.1', data: '03/12/2026',
       mudancas: [
         'As cores dos cartões de valores acompanham o valor: se o número muda sem recarregar a página, o destaque vermelho ou tracejado sai quando deixa de valer.',

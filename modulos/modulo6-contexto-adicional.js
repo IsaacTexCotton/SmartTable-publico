@@ -42,7 +42,10 @@
   // MANTER SINCRONIZADO MANUALMENTE com @version em smart-table.user.js. O
   // wrapper pode estar numa versão nova com os @require ainda em cache antigo;
   // este toast confirma qual versão carregou. Só este módulo faz o aviso.
-  const VERSAO_SMARTTABLE = '1.152.1';
+  // v1.153.0 (decisão do usuário, 03/12/2026): o toast aparece só na primeira
+  // carga de cada versão (a chave guarda a última avisada); o console, sempre.
+  const VERSAO_SMARTTABLE = '1.153.0';
+  const CHAVE_VERSAO_AVISADA = 'smarttable_versao_avisada_v1';
 
   // Cada módulo se anuncia no Módulo 0 (registrarModuloCarregado); aqui só se
   // LÊ o registro, sem lista própria de módulos (cópias locais já ficaram para
@@ -64,6 +67,13 @@
     }
 
     if (!document.body) return; // segurança extra, não deveria acontecer em document-idle
+
+    // Versão já avisada neste navegador: nada na tela. Diferente (nova ou anterior,
+    // como no cache antigo) ou armazenamento bloqueado: avisa, como antes.
+    try {
+      if (localStorage.getItem(CHAVE_VERSAO_AVISADA) === VERSAO_SMARTTABLE) return;
+      localStorage.setItem(CHAVE_VERSAO_AVISADA, VERSAO_SMARTTABLE);
+    } catch (e) { /* localStorage bloqueado: mostra o aviso */ }
 
     const el = document.createElement('div');
     el.textContent = `SmartTable v${VERSAO_SMARTTABLE} ✓`;
