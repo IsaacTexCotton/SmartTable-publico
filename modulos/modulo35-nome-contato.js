@@ -109,12 +109,91 @@
     const grupo = grupoMatch && Number(grupoMatch[1]) > 0 ? 'GP ' + grupoMatch[1] : '';
     const responsavel = texto(window.__RESPONSAVEL__?.nome || document.getElementById('resp-nome-valor')?.textContent)
       .replace(/^(não cadastrado|nao cadastrado|não informado|nao informado)$/i, '');
-    return montarNome({ razao: obterRazao(raiz), raiz, uf: ufMatch ? ufMatch[1].toLocaleUpperCase('pt-BR') : '', grupo, responsavel });
+    // v1.154.0: devolve também as partes, para o CSV conferir razão e raiz sem reler a tela. O campo e o CSV usam o MESMO `nome`.
+    const partes = { razao: obterRazao(raiz), raiz, uf: ufMatch ? ufMatch[1].toLocaleUpperCase('pt-BR') : '', grupo, responsavel };
+    return { nome: montarNome(partes), partes };
   }
 
   function montarNome(dados = {}) {
     return [limparCnpjDaRazao(dados.razao), raizCnpj(dados.raiz || dados.cnpj), texto(dados.uf).toLocaleUpperCase('pt-BR'), texto(dados.grupo), texto(dados.responsavel)]
       .filter(Boolean).join(' - ');
+  }
+
+  /* ---------------------------------------------------------------------
+   * CSV DO CONTATO PARA O GOOGLE CONTACTS (v1.154.0)
+   * Nome padronizado + Celular Responsável. Só gera quando TUDO está certo; senão devolve o motivo e nada é baixado.
+   * Formato do antigo CSV de contatos novos (removido na v1.145.0): BOM, CRLF, aspas só quando a célula precisa. O nome inteiro vai em
+   * "First Name" e Middle/Last ficam vazios (o Google quebra o texto pelos espaços quando ele vem espalhado).
+   * --------------------------------------------------------------------- */
+  const CABECALHO_CSV = ['First Name', 'Middle Name', 'Last Name', 'Phone 1 - Label', 'Phone 1 - Value'];
+  const MOTIVOS_CSV = Object.freeze({
+    nome: 'Nome padronizado incompleto: falta a razão social ou a raiz do CNPJ.',
+    naoLido: 'Celular Responsável não encontrado na página.',
+    semCelular: 'Celular Responsável não cadastrado.',
+    invalido: 'Celular Responsável não é um celular válido (fixo ou formato inválido).',
+  });
+
+  function celulaCsv(valor) {
+    const t = String(valor ?? '');
+    return /[",\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+  }
+
+  // "+55 DD 9XXXX-XXXX". O Módulo 0 decide o que é celular (completa o 9 do formato antigo; fixo e DDD inválido dão null).
+  function celularParaCsv(bruto) {
+    const celular = window.__smartTableUtil?.celularMovelCompleto?.(bruto);
+    if (!celular) return null;
+    return '+55 ' + celular.ddd + ' ' + celular.numero.slice(0, 5) + '-' + celular.numero.slice(5);
+  }
+
+  function montarCsvContato({ nome, celular }) {
+    const linhas = [CABECALHO_CSV, [nome, '', '', 'Mobile', celular]];
+    return '\uFEFF' + linhas.map(function (linha) { return linha.map(celulaCsv).join(','); }).join('\r\n') + '\r\n';
+  }
+
+  // Mesma leitura do Módulo 46: a variável do CRM (confirmada) ou, sem ela, o texto da tela. null = sem leitura.
+  function lerCelularResponsavel() {
+    const variavel = window.__RESPONSAVEL__;
+    if (variavel && typeof variavel === 'object') return typeof variavel.celular === 'string' ? variavel.celular.trim() : '';
+    const el = document.getElementById('resp-celular-valor');
+    if (!el) return null;
+    const textoCelular = texto((el.querySelector('span') || el).textContent); // o selo WHATS fica em outro span
+    return !textoCelular || /n[ãa]o cadastrado|n[ãa]o informado/i.test(textoCelular) ? '' : textoCelular;
+  }
+
+  // `dados`: no quadro do observer reaproveita o que o campo já calculou (uma leitura só); sem argumento (o clique) lê tudo de novo.
+  function avaliarContatoCsv(dados) {
+    const { nome, partes } = dados || obterDados();
+    if (!limparCnpjDaRazao(partes.razao) || !/^[0-9A-Z]{8}$/.test(raizCnpj(partes.raiz))) return { ok: false, motivo: MOTIVOS_CSV.nome };
+    const bruto = lerCelularResponsavel();
+    if (bruto === null) return { ok: false, motivo: MOTIVOS_CSV.naoLido };
+    if (!bruto) return { ok: false, motivo: MOTIVOS_CSV.semCelular };
+    const celular = celularParaCsv(bruto);
+    if (!celular) return { ok: false, motivo: MOTIVOS_CSV.invalido };
+    return { ok: true, motivo: '', csv: montarCsvContato({ nome, celular }), nomeArquivo: 'contato-google-' + raizCnpj(partes.raiz) + '.csv' };
+  }
+
+  function baixarArquivo(nomeArquivo, conteudo) {
+    const blob = new window.Blob([conteudo], { type: 'text/csv;charset=utf-8' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = nomeArquivo;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(function () {
+      try { window.URL.revokeObjectURL(url); } catch (_) { /* liberar o link é faxina: o arquivo já foi entregue */ }
+    }, 1000);
+  }
+
+  function aoClicarBaixarCsv() {
+    const avaliacao = avaliarContatoCsv(); // reavalia no clique: não confia no estado guardado no ícone
+    if (!avaliacao.ok) {
+      avisar(avaliacao.motivo);
+      return;
+    }
+    baixarArquivo(avaliacao.nomeArquivo, avaliacao.csv);
+    avisar('Contato baixado para importar no Google Contacts.'); // sem a raiz do CNPJ: se cair no console.info, não vaza dado de cliente
   }
 
   function avisar(mensagem) {
@@ -181,11 +260,37 @@
         );
       });
       acoes.appendChild(botao);
+      // v1.154.0: baixar o contato (nome + celular do responsável) em CSV para o Google Contacts. Mesmas classes e mesmo estilo do copiar.
+      const botaoCsv = elemento('button', 'smt-retorno-icone-acao smt-retorno-acao-csv');
+      botaoCsv.type = 'button';
+      Object.assign(botaoCsv.style, {
+        display: 'inline-grid',
+        placeItems: 'center',
+        width: '28px',
+        height: '28px',
+        color: '#667085',
+        background: 'transparent',
+        border: '0',
+        cursor: 'pointer',
+      });
+      const svgCsv = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svgCsv.setAttribute('viewBox', '0 0 24 24');
+      svgCsv.setAttribute('fill', 'none');
+      svgCsv.setAttribute('stroke', 'currentColor');
+      svgCsv.setAttribute('stroke-width', '2');
+      svgCsv.setAttribute('aria-hidden', 'true');
+      const caminhoCsv = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      caminhoCsv.setAttribute('d', 'M12 4v11m0 0l-4-4m4 4l4-4M5 20h14');
+      svgCsv.appendChild(caminhoCsv);
+      botaoCsv.appendChild(svgCsv);
+      botaoCsv.addEventListener('click', aoClicarBaixarCsv);
+      acoes.appendChild(botaoCsv);
       linha.append(valor, acoes);
       campo.append(rotulo, linha);
       grade.insertBefore(campo, grade.firstChild);
     }
-    const nome = obterDados();
+    const dados = obterDados();
+    const nome = dados.nome;
     const exibicao = nome || 'Dados insuficientes';
     const valor = campo.querySelector('#' + ID_CAMPO + '-valor');
     const botao = campo.querySelector('button');
@@ -197,6 +302,17 @@
       botao.disabled = !nome;
       botao.title = nome ? 'Copiar nome padronizado' : 'Nome padronizado indisponível';
       botao.setAttribute('aria-label', botao.title);
+    }
+    // v1.154.0: o ícone do CSV acompanha o que falta (aria-disabled, não `disabled`: o clique ainda diz o motivo e o title aparece).
+    const botaoCsv = campo.querySelector('.smt-retorno-acao-csv');
+    if (botaoCsv) {
+      const avaliacao = avaliarContatoCsv(dados);
+      const titulo = avaliacao.ok ? 'Baixar contato para o Google (CSV)' : 'Contato para o Google indisponível: ' + avaliacao.motivo;
+      botaoCsv.setAttribute('aria-disabled', avaliacao.ok ? 'false' : 'true');
+      botaoCsv.style.opacity = avaliacao.ok ? '1' : '0.4';
+      botaoCsv.style.cursor = avaliacao.ok ? 'pointer' : 'not-allowed';
+      if (botaoCsv.title !== titulo) botaoCsv.title = titulo;
+      if (botaoCsv.getAttribute('aria-label') !== titulo) botaoCsv.setAttribute('aria-label', titulo);
     }
   }
 
@@ -222,5 +338,5 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', instalar);
   else instalar();
-  window.__nomeContatoPadronizado = { montarNome };
+  window.__nomeContatoPadronizado = { montarNome, montarCsvContato, celularParaCsv };
 })();

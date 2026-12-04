@@ -114,9 +114,9 @@
           detalhes: 'O cartão organiza informações do cliente, responsável financeiro, alertas e ações relacionadas. O layout se ajusta à área principal disponível e se adapta a telas mais estreitas.'
         },
         {
-          titulo: 'Nome padronizado do contato', atalho: 'Copiar no perfil',
+          titulo: 'Nome padronizado do contato', atalho: 'Copiar ou baixar CSV no perfil',
           resumo: 'Prepara um nome consistente para WhatsApp e Google Contacts.',
-          detalhes: 'O nome é montado a partir das informações disponíveis do responsável financeiro. A regra remove o CNPJ completo e sufixos societários finais, preservando a raiz empresarial para identificação.'
+          detalhes: 'O nome é montado a partir das informações disponíveis do responsável financeiro. A regra remove o CNPJ completo e sufixos societários finais, preservando a raiz empresarial para identificação. O ícone de download ao lado do copiar baixa um CSV com o nome e o Celular Responsável (+55 DD 9XXXX-XXXX) para importar no Google Contacts; sem razão social, raiz do CNPJ ou celular válido, o ícone fica apagado e diz o motivo.'
         },
       ]
     },

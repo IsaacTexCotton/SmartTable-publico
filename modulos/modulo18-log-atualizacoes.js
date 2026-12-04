@@ -27,6 +27,14 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.154.0', data: '04/12/2026',
+      mudancas: [
+        'Novo ícone de download ao lado do ícone de copiar, no "Nome padronizado" do perfil: baixa um CSV com o nome padronizado e o Celular Responsável (como +55 DD 9XXXX-XXXX), pronto para importar no Google Contacts.',
+        'O arquivo só é gerado quando está tudo certo. Se faltar a razão social ou a raiz do CNPJ, ou se o Celular Responsável estiver vazio, for fixo ou inválido, o ícone fica apagado, o motivo aparece ao passar o mouse e nada é baixado.',
+        'Celular no formato antigo de 8 dígitos (6 a 9) ganha o 9 na frente, a mesma regra do WhatsApp e do Celular no Systêxtil. Fixo nunca entra.',
+      ],
+    },
+    {
       versao: '1.153.0', data: '03/12/2026',
       mudancas: [
         'O aviso "SmartTable vX ✓" no canto da tela aparece só na primeira vez que uma versão nova carrega; nos F5 seguintes, não.',
