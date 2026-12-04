@@ -66,6 +66,21 @@
   let diagnosticoBuscaCelular = { total: 0, fichasConsultadas: 0, falhasDeLeitura: 0 };
   let sequenciaContagemCelular = 0;
 
+  // Cascata de busca (v1.156.0). A ponte do WhatsApp manda uma lista de termos (telefone, raiz do CNPJ, razão
+  // social, nome da conversa, primeira palavra). Cada um só é tentado se o anterior NÃO achou ninguém; erro de rede
+  // ou tempo esgotado não avança. Nome (razão, nome, primeira palavra) nunca abre o cliente direto: sempre lista,
+  // com aviso para conferir, porque o texto pode bater com outra empresa.
+  const MAX_TERMOS_CASCATA = 4;
+  const ORIGENS_CASCATA = {
+    telefone: { por: 'pelo telefone', porNome: false },
+    raiz: { por: 'pela raiz do CNPJ', porNome: false },
+    razao: { por: 'pela razão social', porNome: true },
+    nome: { por: 'pelo nome da conversa', porNome: true },
+    palavra: { por: 'pela primeira palavra', porNome: true },
+  };
+  /** @type {{atual: {origem: string, valor: string}, fila: object[], tentados: object[], incompletas: number} | null} */
+  let cascata = null;
+
   /** Endereço da lista nativa com o termo, preservando os outros parâmetros da URL atual. */
   function urlDaLista(termo) {
     const params = new URLSearchParams(location.search);
@@ -235,7 +250,9 @@
     if (unicos.length > CONFIG_BUSCA.MAX_NO_POPUP && opcoes?.permitirListaGrande !== true) return { acao: 'lista-nativa', clientes: unicos };
     // Sem o que abrir a página de algum deles, não adivinha: lista nativa.
     if (!unicos.every(clienteAbrivel)) return { acao: 'lista-nativa', clientes: unicos };
-    return { acao: unicos.length === 1 ? 'direto' : 'popup', clientes: unicos };
+    // Termo de nome da cascata: mesmo com um só resultado, o operador confere antes de abrir.
+    if (unicos.length === 1 && opcoes?.semAbrirDireto !== true) return { acao: 'direto', clientes: unicos };
+    return { acao: 'popup', clientes: unicos };
   }
 
   /** Lê CLIENTES do HTML da lista (sem executar nada). undefined se não achou. */
@@ -448,6 +465,7 @@
   }
 
   function fecharBuscaRapida() {
+    cascata = null;
     if (cancelarBuscaEmAndamento) {
       cancelarBuscaEmAndamento();
       cancelarBuscaEmAndamento = null;
@@ -611,7 +629,7 @@
         item.addEventListener('click', () => abrirCliente(i));
         lista.appendChild(item);
       });
-      mostrarAviso(`${achados.length} clientes encontrados.${avisoExtra ? ' ' + avisoExtra : ''}`, avisoExtra ? '#B54708' : undefined);
+      mostrarAviso(`${achados.length === 1 ? '1 cliente encontrado.' : `${achados.length} clientes encontrados.`}${avisoExtra ? ' ' + avisoExtra : ''}`, avisoExtra ? '#B54708' : undefined);
       dica.textContent = '↑ ↓ escolhem · Enter abre o cliente · Esc volta para a busca';
       dica.style.display = 'block';
       botaoContinuarResponsaveis.style.display = typeof opcoes.onContinuar === 'function' ? 'block' : 'none';
@@ -630,7 +648,7 @@
       }
       ocupado = true;
       limparLista();
-      mostrarAviso('Buscando...');
+      mostrarAviso(opcoes.aviso || 'Buscando...');
       let celularBusca = celularDaConsulta(termo);
       const ambiguoNumerico = termoNumericoAmbiguo(termo);
       const controle = new window.AbortController();
@@ -690,9 +708,25 @@
         return;
       }
 
-      const decisao = decidir(achados, { permitirListaGrande: Boolean(celularBusca) });
+      const conferirNome = Boolean(cascata && ORIGENS_CASCATA[cascata.atual.origem]?.porNome);
+      const decisao = decidir(achados, { permitirListaGrande: Boolean(celularBusca), semAbrirDireto: conferirNome });
       if (decisao.acao === 'nenhum') {
-        if (celularBusca && diagnosticoBuscaCelular.falhasDeLeitura > 0) {
+        const falhasTelefone = celularBusca ? diagnosticoBuscaCelular.falhasDeLeitura : 0;
+        if (cascata && cascata.fila.length > 0) {
+          // Nada neste termo: tenta o próximo da cascata.
+          const anterior = cascata.atual;
+          const proximo = cascata.fila.shift();
+          cascata.incompletas += falhasTelefone;
+          cascata.atual = proximo;
+          cascata.tentados.push(proximo);
+          const ressalva = falhasTelefone > 0 ? ` (busca incompleta: ${falhasTelefone} fichas não verificadas)` : '';
+          input.value = proximo.valor;
+          void buscar({ aviso: `Nada ${ORIGENS_CASCATA[anterior.origem].por}${ressalva}. Buscando ${ORIGENS_CASCATA[proximo.origem].por}...` });
+          return;
+        }
+        if (cascata && cascata.tentados.length > 1) {
+          mostrarAviso(textoZeroCascata(cascata.tentados, cascata.incompletas + falhasTelefone), cascata.incompletas + falhasTelefone > 0 ? '#B54708' : '#B42318');
+        } else if (celularBusca && diagnosticoBuscaCelular.falhasDeLeitura > 0) {
           mostrarAviso(`Busca incompleta: ${diagnosticoBuscaCelular.falhasDeLeitura} fichas não puderam ser verificadas; não é possível confirmar ausência de correspondência.`, '#B54708');
         } else {
           mostrarAviso(celularBusca ? CONFIG_BUSCA.TEXTO_ZERO_CELULAR : CONFIG_BUSCA.TEXTO_ZERO, '#B42318');
@@ -707,9 +741,11 @@
         fecharBuscaRapida();
         navegacao.ir(urlDoCliente(decisao.clientes[0]));
       } else if (decisao.acao === 'popup') {
-        const extra = celularBusca && diagnosticoBuscaCelular.falhasDeLeitura > 0
-          ? `Busca parcial: ${diagnosticoBuscaCelular.falhasDeLeitura} fichas não puderam ser verificadas.`
-          : '';
+        const extra = conferirNome
+          ? `Achado ${ORIGENS_CASCATA[cascata.atual.origem].por}: confira se é o cliente certo antes de abrir.`
+          : celularBusca && diagnosticoBuscaCelular.falhasDeLeitura > 0
+            ? `Busca parcial: ${diagnosticoBuscaCelular.falhasDeLeitura} fichas não puderam ser verificadas.`
+            : '';
         mostrarLista(decisao.clientes, extra);
       } else {
         if (celularBusca) {
@@ -722,7 +758,9 @@
     }
 
     input.addEventListener('input', () => {
-      // Mexeu no texto: cancela a busca antiga e invalida qualquer resposta atrasada.
+      // Mexeu no texto: a cascata acaba (o termo que vale é o digitado agora).
+      cascata = null;
+      // Cancela a busca antiga e invalida qualquer resposta atrasada.
       if (ocupado) {
         sequenciaBusca += 1;
         cancelarBuscaEmAndamento?.();
@@ -777,7 +815,7 @@
     input.focus();
   }
 
-  function preencherBuscaExterna(valor) {
+  function preencherBuscaExterna(valor, cascataInicial = null) {
     const termo = String(valor ?? '').replace(/\s+/g, ' ').trim();
     if (!termo || termo.length > 100) return false;
     if (overlayEl) fecharBuscaRapida();
@@ -786,6 +824,8 @@
     if (!campo) return false;
     campo.value = termo;
     campo.dispatchEvent(new window.Event('input', { bubbles: true }));
+    // O evento 'input' acima zera a cascata; ela só vale a partir daqui.
+    cascata = cascataInicial;
     campo.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     return true;
   }
@@ -809,11 +849,52 @@
     return preencherBuscaExterna(termo);
   }
 
+  /** "Nenhum cliente encontrado pelo telefone, pela raiz do CNPJ nem pela razão social." */
+  function textoZeroCascata(tentados, incompletas) {
+    const por = tentados.map((t) => ORIGENS_CASCATA[t.origem].por);
+    const lista = por.length > 1 ? `${por.slice(0, -1).join(', ')} nem ${por[por.length - 1]}` : por[0];
+    const ressalva = incompletas > 0 ? ` Atenção: a busca por telefone foi incompleta (${incompletas} fichas não verificadas).` : '';
+    return `Nenhum cliente encontrado ${lista}.${ressalva}`;
+  }
+
+  /**
+   * Busca em cascata (v1.156.0): `lista` é [{origem, valor}] na ordem de tentativa, com origem em
+   * telefone | raiz | razao | nome | palavra. Qualquer item inválido recusa a lista inteira.
+   */
+  function buscarComAlternativas(lista) {
+    const recusar = () => {
+      window.__smartTableUtil?.toast?.('O WhatsApp não forneceu uma busca válida para pesquisar.', 5000);
+      return false;
+    };
+    if (!Array.isArray(lista) || lista.length === 0 || lista.length > MAX_TERMOS_CASCATA) return recusar();
+    const itens = [];
+    const vistos = new Set();
+    for (const bruto of lista) {
+      const origem = typeof bruto?.origem === 'string' ? bruto.origem : '';
+      if (!Object.prototype.hasOwnProperty.call(ORIGENS_CASCATA, origem)) return recusar();
+      const valor = origem === 'telefone'
+        ? normalizarCelular(bruto.valor)
+        : String(bruto.valor ?? '').replace(/\s+/g, ' ').trim();
+      if (!valor || valor.length > 100) return recusar();
+      if (origem === 'raiz' && !/^\d{8}$/.test(valor)) return recusar();
+      const chave = valor.toLowerCase();
+      if (vistos.has(chave)) continue;
+      vistos.add(chave);
+      itens.push({ origem, valor });
+    }
+    const [primeiro, ...fila] = itens;
+    return preencherBuscaExterna(primeiro.valor, { atual: primeiro, fila, tentados: [primeiro], incompletas: 0 });
+  }
+
   document.addEventListener('smarttable:buscar-celular-whatsapp', (evento) => {
     const detalhe = evento.detail;
-    // Formato antigo: telefone puro. Novo formato: "telefone:..." ou "nome:...".
+    // Formato antigo: telefone puro. Novo formato: "telefone:...", "nome:..." ou "lista:" + JSON (cascata).
     if (typeof detalhe !== 'string') return;
-    if (detalhe.startsWith('nome:')) buscarClienteExterno(detalhe.slice(5));
+    if (detalhe.startsWith('lista:')) {
+      let lista = null;
+      try { lista = JSON.parse(detalhe.slice(6)); } catch { lista = null; }
+      buscarComAlternativas(lista);
+    } else if (detalhe.startsWith('nome:')) buscarClienteExterno(detalhe.slice(5));
     else if (detalhe.startsWith('telefone:')) buscarCelularExterno(detalhe.slice(9));
     else buscarCelularExterno(detalhe);
   });
@@ -842,6 +923,7 @@
     contarClientesPorCelular,
     buscarCelularExterno,
     buscarClienteExterno,
+    buscarComAlternativas,
     lerClientesDoHtml,
     CONFIG_BUSCA,
     navegacao,

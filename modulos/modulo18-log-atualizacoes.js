@@ -27,6 +27,15 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.156.0', data: '04/12/2026',
+      mudancas: [
+        'Busca rápida (Alt+B) em cascata quando ela vem do WhatsApp: se o telefone não achar ninguém, tenta a raiz do CNPJ; se ela também não achar (ou o CNPJ do nome da conversa estiver errado), tenta a razão social (ou o nome da conversa) e, por último, a primeira palavra. Cada termo só é tentado se o anterior não achou nenhum cliente. Falha de rede não pula para o próximo termo.',
+        'Achado pela razão social, pelo nome ou pela primeira palavra NUNCA abre o cliente direto, nem com um só resultado: aparece a lista com o aviso "Achado pela razão social: confira se é o cliente certo antes de abrir.", porque o nome pode bater com outra empresa. Achado pelo telefone ou pela raiz do CNPJ abre direto, como antes.',
+        'Sem ninguém em nenhum termo, o aviso diz quais foram tentados ("Nenhum cliente encontrado pelo telefone, pela raiz do CNPJ nem pela razão social."). Se a busca por telefone ficou incompleta (fichas não lidas), o aviso avisa que a ausência não é conclusiva.',
+        'Vale para o botão da ponte do WhatsApp Web (atualize a ponte para a versão 0.4.0) e para o botão do WhatsApp Desktop em Python, que usa a mesma ponte. Digitar no campo da busca encerra a cascata.',
+      ],
+    },
+    {
       versao: '1.155.0', data: '04/12/2026',
       mudancas: [
         'O ícone de download do "Nome padronizado" agora também funciona só com o Celular do cadastro da empresa (campo "Celular"), mesmo sem Celular Responsável ou sem responsável cadastrado.',

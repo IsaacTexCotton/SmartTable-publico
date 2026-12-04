@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         SmartTable — Ponte WhatsApp Web / CRM
 // @namespace    https://github.com/IsaacTexCotton/SmartTable
-// @version      0.3.0
-// @description  Transfere, por clique explícito, o telefone visível ou o nome da conversa (WhatsApp Web ou botão do WhatsApp Desktop) para a busca do SmartTable no CRM.
+// @version      0.4.0
+// @description  Transfere, por clique explícito, o telefone visível ou o nome da conversa (WhatsApp Web ou botão do WhatsApp Desktop) para a busca do SmartTable no CRM, com busca em cascata (telefone, raiz do CNPJ, razão social).
 // @match        https://web.whatsapp.com/*
 // @match        https://texhub.texcotton.com.br/crm/*
 // @updateURL    https://raw.githubusercontent.com/IsaacTexCotton/SmartTable-publico/main/integracoes/whatsapp-crm-bridge.user.js
@@ -24,6 +24,10 @@
   const EVENTO_BUSCA = 'smarttable:buscar-celular-whatsapp';
   // Marcador na URL usado pelo botão do WhatsApp Desktop (integracoes/whatsapp-desktop/nucleo.py, MARCADOR).
   const MARCADOR_BUSCA = 'smarttable-busca=';
+  // Cascata (v0.4.0): a lista de termos vai ao Módulo 24, que tenta um por vez e só passa ao próximo se o
+  // anterior não achar ninguém. origem -> tipo do termo. Os mesmos nomes valem em nucleo.py e no Módulo 24.
+  const TIPO_POR_ORIGEM = { telefone: 'telefone', raiz: 'nome', razao: 'nome', nome: 'nome', palavra: 'nome' };
+  const MAX_TERMOS = 4;
   const MAX_IDADE_MS = 2 * 60 * 1000;
   // Identidade desta aba: se mais de uma aba do CRM receber a solicitação,
   // somente uma deve abrir a busca.
@@ -152,34 +156,52 @@
     return '';
   }
 
-  // No padrão "Razão Social - raiz CNPJ - UF - responsável", usa a raiz
-  // (oito dígitos) como termo principal. Fora do padrão, usa a primeira palavra.
-  function termoBuscaPorNome(nome) {
+  // Termos de busca pelo nome da conversa, na ordem de tentativa. No padrão "Razão Social - raiz CNPJ - UF -
+  // responsável": a raiz (oito dígitos), a razão social e a primeira palavra. Fora do padrão: o nome inteiro e a
+  // primeira palavra. Sem repetir termo (sem diferenciar maiúsculas) e sem passar de 100 caracteres.
+  function termosPorNome(nome) {
     const texto = String(nome ?? '').replace(/\s+/g, ' ').trim();
-    if (!texto) return '';
+    if (!texto) return [];
+    const termos = [];
+    const adicionar = (origem, valor) => {
+      const v = String(valor ?? '').replace(/\s+/g, ' ').trim();
+      if (v.length < 2 || v.length > 100) return;
+      if (termos.some((t) => t.valor.toLowerCase() === v.toLowerCase())) return;
+      termos.push({ origem, valor: v });
+    };
     const partes = texto.split(/\s+-\s+/);
     if (partes.length >= 3) {
       const raiz = partes[1].trim();
       const digitos = raiz.replace(/\D/g, '');
-      if (/^[\d.\s]+$/.test(raiz) && digitos.length === 8) return digitos;
+      if (/^[\d.\s]+$/.test(raiz) && digitos.length === 8) adicionar('raiz', digitos);
+      adicionar('razao', partes[0]);
+    } else {
+      adicionar('nome', texto);
     }
-    const primeira = texto.match(/^[^\s]+/)?.[0] || '';
-    return primeira.length >= 2 ? primeira : '';
+    adicionar('palavra', texto.match(/^[^\s]+/)?.[0] || '');
+    return termos;
   }
 
+  // Devolve {tipo, valor, consultas}: tipo e valor são do 1º termo (formato antigo); consultas é a cascata
+  // [{origem, valor}] (telefone, se houver; depois os termos do nome da conversa).
   function obterConsultaDaConversa() {
     const leitura = obterTelefoneDaConversa();
-    if (leitura.telefone) return { tipo: 'telefone', valor: leitura.telefone };
-
-    // Nunca contorna a proteção de grupos nem resolve múltiplos telefones por adivinhação.
-    if (/conversa em grupo|mais de um telefone/i.test(leitura.erro || '')) return leitura;
+    const consultas = [];
+    if (leitura.telefone) {
+      consultas.push({ origem: 'telefone', valor: leitura.telefone });
+    } else if (/conversa em grupo|mais de um telefone/i.test(leitura.erro || '')) {
+      // Nunca contorna a proteção de grupos nem resolve múltiplos telefones por adivinhação.
+      return leitura;
+    }
 
     const header = document.querySelector('#main header');
-    if (!header) return { erro: leitura.erro || 'Não consegui identificar o cabeçalho da conversa atual.' };
-    const nome = nomeVisivelDoCabecalho(header);
-    const termo = termoBuscaPorNome(nome);
-    if (!termo) return { erro: 'Não consegui ler o nome no cabeçalho da conversa. Recarregue o WhatsApp e tente novamente.' };
-    return { tipo: 'nome', valor: termo };
+    if (header) consultas.push(...termosPorNome(nomeVisivelDoCabecalho(header)));
+    if (consultas.length === 0) {
+      if (!header) return { erro: leitura.erro || 'Não consegui identificar o cabeçalho da conversa atual.' };
+      return { erro: 'Não consegui ler o nome no cabeçalho da conversa. Recarregue o WhatsApp e tente novamente.' };
+    }
+    const limitadas = consultas.slice(0, MAX_TERMOS);
+    return { tipo: TIPO_POR_ORIGEM[limitadas[0].origem], valor: limitadas[0].valor, consultas: limitadas };
   }
 
   function mostrarAvisoWhatsapp(mensagem, ancora) {
@@ -244,6 +266,7 @@
           valor: encontrado.valor,
           // Mantém o campo antigo para abas que ainda executem a ponte 0.1.x.
           ...(encontrado.tipo === 'telefone' ? { telefone: encontrado.valor } : {}),
+          alternativas: encontrado.consultas,
           criadoEm: Date.now(),
         };
         ultimoPedidoId = pedido.id;
@@ -315,15 +338,30 @@
   }
 
   // Mesmas regras para o pedido do WhatsApp Web e para o marcador do WhatsApp Desktop.
-  function validarConsulta(tipo, valorOriginal) {
-    const valor = tipo === 'nome'
-      ? String(valorOriginal ?? '').replace(/\s+/g, ' ').trim()
-      : normalizarTelefone(valorOriginal);
-    if (!['telefone', 'nome'].includes(tipo) || !valor
-      || (tipo === 'nome' && valor.length > 100)) {
+  function validarConsulta(origem, valorOriginal) {
+    const tipo = Object.prototype.hasOwnProperty.call(TIPO_POR_ORIGEM, origem) ? TIPO_POR_ORIGEM[origem] : '';
+    const valor = tipo === 'telefone'
+      ? normalizarTelefone(valorOriginal)
+      : String(valorOriginal ?? '').replace(/\s+/g, ' ').trim();
+    if (!tipo || !valor
+      || (tipo === 'nome' && valor.length > 100)
+      || (origem === 'raiz' && !/^\d{8}$/.test(valor))) {
       return { erro: tipo === 'nome' ? 'O nome recebido não é válido para pesquisa.' : 'O telefone recebido não é válido para pesquisa.' };
     }
-    return { tipo, valor };
+    return { origem, tipo, valor };
+  }
+
+  // Uma lista inválida (um item que seja) é recusada inteira.
+  function validarLista(brutas) {
+    if (!Array.isArray(brutas) || brutas.length === 0) return { erro: 'A busca recebida não tem nenhum termo.' };
+    if (brutas.length > MAX_TERMOS) return { erro: 'A busca recebida tem termos demais.' };
+    const consultas = [];
+    for (const bruta of brutas) {
+      const consulta = validarConsulta(bruta?.origem, bruta?.valor);
+      if (consulta.erro) return consulta;
+      consultas.push(consulta);
+    }
+    return { consultas };
   }
 
   function iniciarCrm() {
@@ -333,7 +371,7 @@
     const pagina = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
 
     // Espera o Módulo 24 e dispara a Busca Rápida. Devolve {ok, mensagem}, ou null se a aba fechou.
-    async function entregarAoSmartTable(tipo, valor) {
+    async function entregarAoSmartTable(consultas) {
       const limite = Date.now() + 10000;
       while (!encerrado && Date.now() < limite && typeof pagina.__buscaRapida?.buscarCelularExterno !== 'function') {
         await new Promise((resolver) => window.setTimeout(resolver, 200));
@@ -343,9 +381,12 @@
         return { ok: false, mensagem: 'SmartTable não está pronto nesta página do CRM. Atualize a página e tente novamente.' };
       }
       try {
-        // Prefixos mantêm o detail como string entre contextos do userscript.
-        // A ponte e o Módulo 24 também aceitam o formato antigo (telefone puro).
-        const detalhe = tipo === 'nome' ? 'nome:' + valor : 'telefone:' + valor;
+        // Prefixos mantêm o detail como string entre contextos do userscript. Módulo 24 com cascata
+        // (buscarComAlternativas) recebe a lista; um mais antigo recebe só o primeiro termo, como antes.
+        const primeira = consultas[0];
+        const detalhe = typeof pagina.__buscaRapida?.buscarComAlternativas === 'function'
+          ? 'lista:' + JSON.stringify(consultas.map(({ origem, valor }) => ({ origem, valor })))
+          : (primeira.tipo === 'nome' ? 'nome:' : 'telefone:') + primeira.valor;
         const evento = new pagina.CustomEvent(EVENTO_BUSCA, { detail: detalhe });
         pagina.document.dispatchEvent(evento);
         if (!pagina.document.getElementById('smarttable-busca-rapida')) {
@@ -358,30 +399,37 @@
     }
 
     // Botão do WhatsApp Desktop (integracoes/whatsapp-desktop/): abre esta aba com
-    // #smarttable-busca=<tipo>:<valor>. O marcador sai da barra de endereço na hora, antes de qualquer
-    // espera, e só esta aba o tem: não passa pelo armazenamento do gerenciador nem pela trava entre abas.
+    // #smarttable-busca=<origem>:<valor> (repetido, um por termo da cascata). O marcador sai da barra de
+    // endereço assim que a ponte carrega, antes de qualquer espera, e só esta aba o tem: não passa pelo
+    // armazenamento do gerenciador nem pela trava entre abas.
     async function processarMarcadorDaUrl() {
       const hash = window.location.hash || '';
       if (!hash.startsWith('#' + MARCADOR_BUSCA)) return;
       try {
         window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
       } catch { /* sem replaceState a busca ainda acontece; o termo só fica na barra */ }
-      let bruto = '';
+      let textos = [];
       try {
-        bruto = decodeURIComponent(hash.slice(1 + MARCADOR_BUSCA.length));
+        textos = hash.slice(1).split('&')
+          .filter((parte) => parte.startsWith(MARCADOR_BUSCA))
+          .map((parte) => decodeURIComponent(parte.slice(MARCADOR_BUSCA.length)));
       } catch {
         mostrarAvisoWhatsapp('O endereço aberto pelo WhatsApp Desktop veio corrompido. Clique no botão de novo.');
         return;
       }
-      const separador = bruto.indexOf(':');
-      const consulta = separador > 0
-        ? validarConsulta(bruto.slice(0, separador), bruto.slice(separador + 1))
-        : { erro: 'O endereço aberto pelo WhatsApp Desktop não tem o tipo da busca. Clique no botão de novo.' };
-      if (consulta.erro) {
-        mostrarAvisoWhatsapp(consulta.erro);
+      if (textos.some((texto) => texto.indexOf(':') <= 0)) {
+        mostrarAvisoWhatsapp('O endereço aberto pelo WhatsApp Desktop não tem o tipo da busca. Clique no botão de novo.');
         return;
       }
-      const resultado = await entregarAoSmartTable(consulta.tipo, consulta.valor);
+      const validada = validarLista(textos.map((texto) => {
+        const separador = texto.indexOf(':');
+        return { origem: texto.slice(0, separador), valor: texto.slice(separador + 1) };
+      }));
+      if (validada.erro) {
+        mostrarAvisoWhatsapp(validada.erro);
+        return;
+      }
+      const resultado = await entregarAoSmartTable(validada.consultas);
       if (resultado && !resultado.ok) mostrarAvisoWhatsapp(resultado.mensagem);
     }
 
@@ -395,9 +443,12 @@
       }
 
       // Compatível com pedidos antigos (campo "telefone") durante atualizações.
-      const consulta = validarConsulta(pedido.tipo || 'telefone', pedido.valor ?? pedido.telefone ?? '');
-      if (consulta.erro) {
-        GM_setValue(KEY_RESULTADO, { id: pedido.id, ok: false, mensagem: consulta.erro });
+      // Pedido novo traz "alternativas" (cascata); o antigo, só tipo e valor (tipo "nome" = nome da conversa).
+      const validada = validarLista(Array.isArray(pedido.alternativas) && pedido.alternativas.length > 0
+        ? pedido.alternativas
+        : [{ origem: pedido.tipo || 'telefone', valor: pedido.valor ?? pedido.telefone ?? '' }]);
+      if (validada.erro) {
+        GM_setValue(KEY_RESULTADO, { id: pedido.id, ok: false, mensagem: validada.erro });
         GM_setValue(KEY_PEDIDO, null);
         return;
       }
@@ -423,7 +474,7 @@
 
       processandoId = pedido.id;
       try {
-        const resultado = await entregarAoSmartTable(consulta.tipo, consulta.valor);
+        const resultado = await entregarAoSmartTable(validada.consultas);
         // Aba fechada no meio: deixa o pedido para outra aba do CRM.
         if (!resultado) return;
         GM_setValue(KEY_RESULTADO, { id: pedido.id, ...resultado });
@@ -460,9 +511,10 @@
       telefoneNoTexto,
       obterTelefoneDaConversa,
       nomeVisivelDoCabecalho,
-      termoBuscaPorNome,
+      termosPorNome,
       obterConsultaDaConversa,
       validarConsulta,
+      validarLista,
     });
   }
 })();
