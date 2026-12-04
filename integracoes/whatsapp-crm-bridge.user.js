@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SmartTable — Ponte WhatsApp Web / CRM
 // @namespace    https://github.com/IsaacTexCotton/SmartTable
-// @version      0.5.0
+// @version      0.5.1
 // @description  Transfere, por clique explícito, o telefone visível ou o nome da conversa (WhatsApp Web ou botão do WhatsApp Desktop) para a busca do SmartTable no CRM, com busca em cascata (telefone, raiz do CNPJ, razão social). O botão do Desktop entrega na aba do CRM já aberta, por um canal local (127.0.0.1).
 // @match        https://web.whatsapp.com/*
 // @match        https://texhub.texcotton.com.br/crm/*
@@ -410,19 +410,25 @@
     async function processarMarcadorDaUrl() {
       const hash = window.location.hash || '';
       if (!hash.startsWith('#' + MARCADOR_BUSCA)) return;
-      try {
-        window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
-      } catch { /* sem replaceState a busca ainda acontece; o termo só fica na barra */ }
+      // O marcador só sai da barra depois da entrega (ou se for inválido): se o CRM recarregar a página no meio,
+      // a página nova ainda o encontra. Apagá-lo antes fazia a busca sumir sem aviso (relato de 04/12/2026).
+      const limparMarcador = () => {
+        try {
+          window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+        } catch { /* sem replaceState a busca ainda acontece; o termo só fica na barra */ }
+      };
       let textos = [];
       try {
         textos = hash.slice(1).split('&')
           .filter((parte) => parte.startsWith(MARCADOR_BUSCA))
           .map((parte) => decodeURIComponent(parte.slice(MARCADOR_BUSCA.length)));
       } catch {
+        limparMarcador();
         mostrarAvisoWhatsapp('O endereço aberto pelo WhatsApp Desktop veio corrompido. Clique no botão de novo.');
         return;
       }
       if (textos.some((texto) => texto.indexOf(':') <= 0)) {
+        limparMarcador();
         mostrarAvisoWhatsapp('O endereço aberto pelo WhatsApp Desktop não tem o tipo da busca. Clique no botão de novo.');
         return;
       }
@@ -431,10 +437,12 @@
         return { origem: texto.slice(0, separador), valor: texto.slice(separador + 1) };
       }));
       if (validada.erro) {
+        limparMarcador();
         mostrarAvisoWhatsapp(validada.erro);
         return;
       }
       const resultado = await entregarAoSmartTable(validada.consultas);
+      if (resultado) limparMarcador(); // null = a página está saindo: o marcador fica para a página seguinte
       if (resultado && !resultado.ok) mostrarAvisoWhatsapp(resultado.mensagem);
     }
 
