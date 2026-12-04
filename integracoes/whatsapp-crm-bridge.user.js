@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         SmartTable — Ponte WhatsApp Web / CRM
 // @namespace    https://github.com/IsaacTexCotton/SmartTable
-// @version      0.4.0
-// @description  Transfere, por clique explícito, o telefone visível ou o nome da conversa (WhatsApp Web ou botão do WhatsApp Desktop) para a busca do SmartTable no CRM, com busca em cascata (telefone, raiz do CNPJ, razão social).
+// @version      0.5.0
+// @description  Transfere, por clique explícito, o telefone visível ou o nome da conversa (WhatsApp Web ou botão do WhatsApp Desktop) para a busca do SmartTable no CRM, com busca em cascata (telefone, raiz do CNPJ, razão social). O botão do Desktop entrega na aba do CRM já aberta, por um canal local (127.0.0.1).
 // @match        https://web.whatsapp.com/*
 // @match        https://texhub.texcotton.com.br/crm/*
 // @updateURL    https://raw.githubusercontent.com/IsaacTexCotton/SmartTable-publico/main/integracoes/whatsapp-crm-bridge.user.js
@@ -11,6 +11,8 @@
 // @grant        GM_setValue
 // @grant        GM_getValue
 // @grant        GM_addValueChangeListener
+// @grant        GM_xmlhttpRequest
+// @connect      127.0.0.1
 // @grant        unsafeWindow
 // ==/UserScript==
 
@@ -29,6 +31,9 @@
   const TIPO_POR_ORIGEM = { telefone: 'telefone', raiz: 'nome', razao: 'nome', nome: 'nome', palavra: 'nome' };
   const MAX_TERMOS = 4;
   const MAX_IDADE_MS = 2 * 60 * 1000;
+  // Canal local com o botão do WhatsApp Desktop (integracoes/whatsapp-desktop/canal.py, PORTA e CABECALHO).
+  const CANAL_URL = 'http://127.0.0.1:47615';
+  const CANAL_CABECALHO = { 'X-SmartTable': '1' };
   // Identidade desta aba: se mais de uma aba do CRM receber a solicitação,
   // somente uma deve abrir a busca.
   const ID_ABA = String(Date.now()) + '-' + Math.random().toString(36).slice(2, 12);
@@ -433,6 +438,67 @@
       if (resultado && !resultado.ok) mostrarAvisoWhatsapp(resultado.mensagem);
     }
 
+    // Botão do WhatsApp Desktop, 2º caminho (preferido): em vez de abrir uma aba nova, o botão entrega a busca a esta
+    // aba, que já está aberta. Esta aba fica pendurada numa consulta longa a 127.0.0.1 (só o gerenciador de userscripts
+    // fala com ele; a página do CRM não). Sem o botão rodando a consulta falha na hora e tenta de novo depois.
+    function escutarBotaoDesktop() {
+      if (typeof GM_xmlhttpRequest !== 'function') return;
+      let falhas = 0;
+      function tentarDepois() {
+        falhas += 1;
+        if (!encerrado) window.setTimeout(escutar, Math.min(10000, 2000 * falhas));
+      }
+      function confirmar(id) {
+        GM_xmlhttpRequest({
+          method: 'POST',
+          url: CANAL_URL + '/recebido?id=' + encodeURIComponent(id),
+          headers: CANAL_CABECALHO,
+          timeout: 5000,
+        });
+      }
+      async function receber(texto) {
+        let pedido = null;
+        try { pedido = JSON.parse(texto); } catch { return; }
+        const id = typeof pedido?.id === 'string' ? pedido.id : '';
+        const validada = validarLista(pedido?.consultas);
+        if (!id) return;
+        if (validada.erro) {
+          confirmar(id);
+          mostrarAvisoWhatsapp(validada.erro);
+          return;
+        }
+        const resultado = await entregarAoSmartTable(validada.consultas);
+        if (resultado === null) return; // a aba fechou: sem confirmação o botão abre uma aba nova
+        confirmar(id);
+        if (!resultado.ok) mostrarAvisoWhatsapp(resultado.mensagem);
+      }
+      function escutar() {
+        if (encerrado) return;
+        try {
+          GM_xmlhttpRequest({
+            method: 'GET',
+            url: CANAL_URL + '/espera',
+            headers: CANAL_CABECALHO,
+            timeout: 40000,
+            onload: (resposta) => {
+              if (resposta.status === 200) {
+                falhas = 0;
+                void receber(resposta.responseText).finally(escutar);
+              } else if (resposta.status === 204) {
+                falhas = 0;
+                escutar(); // sem timer: aba em segundo plano não pode ser atrasada
+              } else {
+                tentarDepois();
+              }
+            },
+            onerror: tentarDepois,
+            ontimeout: tentarDepois,
+          });
+        } catch { tentarDepois(); }
+      }
+      escutar();
+    }
+
     async function processarPedido(pedido) {
       if (!pedido || typeof pedido !== 'object' || !pedido.id) return;
       if (pedido.id === processandoId) return;
@@ -496,6 +562,7 @@
     if (pendente) void processarPedido(pendente);
 
     void processarMarcadorDaUrl();
+    escutarBotaoDesktop();
   }
 
   if (hostname === 'web.whatsapp.com') {
