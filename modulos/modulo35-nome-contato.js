@@ -131,7 +131,10 @@
     naoLido: 'Celular Responsável não encontrado na página.',
     semCelular: 'Celular Responsável não cadastrado.',
     invalido: 'Celular Responsável não é um celular válido (fixo ou formato inválido).',
+    cadastroInvalido: 'O Celular do cadastro também não é um celular válido (fixo ou formato inválido).',
   });
+  // Nome do contato do Celular do CADASTRO quando ele ficaria igual ao do responsável (sem nome de responsável) e os dois vão para o Google.
+  const SUFIXO_CADASTRO = 'Empresa';
 
   function celulaCsv(valor) {
     const t = String(valor ?? '');
@@ -145,8 +148,10 @@
     return '+55 ' + celular.ddd + ' ' + celular.numero.slice(0, 5) + '-' + celular.numero.slice(5);
   }
 
-  function montarCsvContato({ nome, celular }) {
-    const linhas = [CABECALHO_CSV, [nome, '', '', 'Mobile', celular]];
+  // `contatos`: lista de { nome, celular } (uma linha por contato) ou um contato só.
+  function montarCsvContato(contatos) {
+    const lista = Array.isArray(contatos) ? contatos : [contatos];
+    const linhas = [CABECALHO_CSV].concat(lista.map(function (contato) { return [contato.nome, '', '', 'Mobile', contato.celular]; }));
     return '\uFEFF' + linhas.map(function (linha) { return linha.map(celulaCsv).join(','); }).join('\r\n') + '\r\n';
   }
 
@@ -160,16 +165,49 @@
     return !textoCelular || /n[ãa]o cadastrado|n[ãa]o informado/i.test(textoCelular) ? '' : textoCelular;
   }
 
+  // "Celular" do CADASTRO da empresa, na grade do perfil. Não é o do responsável (nos dados reais quase nunca coincidem, `docs/crm-e-armadilhas.md`). null = campo não achado; '' = vazio.
+  function lerCelularCadastro() {
+    const grade = obterGradePerfil();
+    const rotulo = Array.from((grade || document).querySelectorAll('p')).find(function (p) { return texto(p.textContent).toLocaleLowerCase('pt-BR') === 'celular'; });
+    const campo = rotulo && rotulo.parentElement;
+    if (!campo) return null;
+    const valor = campo.querySelector('.smt-retorno-valor') || Array.from(campo.querySelectorAll('p')).find(function (p) { return p !== rotulo; });
+    if (!valor) return null;
+    const textoCelular = texto((valor.querySelector('span') || valor).textContent);
+    if (!textoCelular || /n[ãa]o cadastrado|n[ãa]o informado/i.test(textoCelular)) return '';
+    const achado = textoCelular.match(/\+?[\d(][\d\s().-]{7,}\d/);
+    return achado ? achado[0].trim() : '';
+  }
+
+  // Só DDD e os 4 últimos dígitos: o menu nunca mostra o número inteiro (mesma máscara do Módulo 46).
+  function mascararCelular(celularCsv) {
+    const partes = /^\+55 (\d{2}) \d{5}-(\d{4})$/.exec(celularCsv || '');
+    return partes ? '(' + partes[1] + ') *****-' + partes[2] : '';
+  }
+
+  // Quais contatos podem ir para o Google: o Celular Responsável (nome com o responsável) e o Celular do cadastro (nome SEM o responsável: o número não é dele).
+  // Número inválido (vazio, fixo, formato errado) não entra; os dois iguais valem um contato só (o do responsável). Sem nenhum válido: ok false e o motivo.
   // `dados`: no quadro do observer reaproveita o que o campo já calculou (uma leitura só); sem argumento (o clique) lê tudo de novo.
   function avaliarContatoCsv(dados) {
     const { nome, partes } = dados || obterDados();
-    if (!limparCnpjDaRazao(partes.razao) || !/^[0-9A-Z]{8}$/.test(raizCnpj(partes.raiz))) return { ok: false, motivo: MOTIVOS_CSV.nome };
-    const bruto = lerCelularResponsavel();
-    if (bruto === null) return { ok: false, motivo: MOTIVOS_CSV.naoLido };
-    if (!bruto) return { ok: false, motivo: MOTIVOS_CSV.semCelular };
-    const celular = celularParaCsv(bruto);
-    if (!celular) return { ok: false, motivo: MOTIVOS_CSV.invalido };
-    return { ok: true, motivo: '', csv: montarCsvContato({ nome, celular }), nomeArquivo: 'contato-google-' + raizCnpj(partes.raiz) + '.csv' };
+    if (!limparCnpjDaRazao(partes.razao) || !/^[0-9A-Z]{8}$/.test(raizCnpj(partes.raiz))) return { ok: false, motivo: MOTIVOS_CSV.nome, opcoes: [] };
+    const brutoResponsavel = lerCelularResponsavel();
+    const brutoCadastro = lerCelularCadastro();
+    const celularResponsavel = brutoResponsavel ? celularParaCsv(brutoResponsavel) : null;
+    let celularCadastro = brutoCadastro ? celularParaCsv(brutoCadastro) : null;
+    if (celularCadastro && celularCadastro === celularResponsavel) celularCadastro = null; // mesmo número: um contato só
+    const opcoes = [];
+    if (celularResponsavel) opcoes.push({ id: 'responsavel', rotulo: 'Responsável', celular: celularResponsavel, nome });
+    if (celularCadastro) {
+      const semResponsavel = montarNome(Object.assign({}, partes, { responsavel: '' }));
+      const igualAoDoResponsavel = !!celularResponsavel && !partes.responsavel;
+      opcoes.push({ id: 'cadastro', rotulo: 'Cadastro', celular: celularCadastro, nome: igualAoDoResponsavel ? semResponsavel + ' - ' + SUFIXO_CADASTRO : semResponsavel });
+    }
+    const raiz = raizCnpj(partes.raiz);
+    if (opcoes.length) return { ok: true, motivo: '', opcoes, raiz };
+    let motivo = brutoResponsavel === null ? MOTIVOS_CSV.naoLido : !brutoResponsavel ? MOTIVOS_CSV.semCelular : MOTIVOS_CSV.invalido;
+    if (brutoCadastro) motivo += ' ' + MOTIVOS_CSV.cadastroInvalido; // tinha número no cadastro e ele não serve
+    return { ok: false, motivo, opcoes: [] };
   }
 
   function baixarArquivo(nomeArquivo, conteudo) {
@@ -186,14 +224,139 @@
     }, 1000);
   }
 
-  function aoClicarBaixarCsv() {
+  // Um arquivo só, na ordem responsável, cadastro. Um contato: contato-google-<raiz>.csv (o do cadastro leva "-cadastro"); os dois: contatos-google-<raiz>.csv.
+  function baixarEscolha(avaliacao, ids) {
+    const escolhidos = avaliacao.opcoes.filter(function (opcao) { return ids.indexOf(opcao.id) !== -1; });
+    if (!escolhidos.length) return;
+    const nomeArquivo = escolhidos.length > 1
+      ? 'contatos-google-' + avaliacao.raiz + '.csv'
+      : 'contato-google-' + avaliacao.raiz + (escolhidos[0].id === 'cadastro' ? '-cadastro' : '') + '.csv';
+    baixarArquivo(nomeArquivo, montarCsvContato(escolhidos));
+    // sem a raiz do CNPJ: se cair no console.info, não vaza dado de cliente
+    avisar(escolhidos.length > 1 ? 'Contatos baixados para importar no Google Contacts.' : 'Contato baixado para importar no Google Contacts.');
+  }
+
+  /* Menu da escolha (só quando há DOIS celulares diferentes). Fixo na tela, preso à camada dos popups, fora da grade do perfil: não mexe no layout. */
+  const ID_ESTILOS_MENU = 'smarttable-nome-contato-estilos';
+  const ID_MENU = 'smarttable-contato-csv-menu';
+  let menuAberto = null;
+
+  function garantirEstilosDoMenu() {
+    if (document.getElementById(ID_ESTILOS_MENU)) return;
+    const estilo = document.createElement('style');
+    estilo.id = ID_ESTILOS_MENU;
+    const m = '#' + ID_MENU;
+    estilo.textContent = [
+      m + '{position:fixed;z-index:' + (window.__smartTableUtil?.Z_INDEX_POPUP || 55) + ';min-width:236px;max-width:calc(100vw - 16px);box-sizing:border-box;background:#fff;color:#344054;border:1px solid #d0d5dd;border-radius:8px;box-shadow:0 8px 24px rgba(16,24,40,.16);padding:4px;font-family:inherit;font-size:12px;}',
+      m + ' button{display:flex;align-items:center;justify-content:space-between;gap:18px;width:100%;box-sizing:border-box;border:0;border-radius:6px;background:transparent;color:inherit;font:inherit;text-align:left;padding:7px 9px;cursor:pointer;}',
+      m + ' button:hover,' + m + ' button:focus-visible{background:#edf2ff;color:#2f5bea;}',
+      m + ' button:focus-visible{outline:2px solid #2f5bea;outline-offset:-2px;}',
+      m + ' .smt-contato-menu-rotulo{font-weight:600;}',
+      m + ' .smt-contato-menu-detalhe{color:#667085;font-variant-numeric:tabular-nums;}',
+      m + ' button:hover .smt-contato-menu-detalhe,' + m + ' button:focus-visible .smt-contato-menu-detalhe{color:inherit;}',
+      m + ' .smt-contato-menu-separador{height:1px;background:#eaecf0;margin:4px 2px;}',
+    ].join('');
+    (document.head || document.documentElement).appendChild(estilo);
+  }
+
+  function fecharMenu() {
+    if (!menuAberto) return;
+    const menu = menuAberto;
+    menuAberto = null;
+    menu.raiz.remove();
+    document.removeEventListener('mousedown', menu.aoClicarFora, true);
+    document.removeEventListener('keydown', menu.aoTeclar, true);
+    window.removeEventListener('resize', fecharMenu);
+    window.removeEventListener('scroll', fecharMenu, true);
+    menu.botao.setAttribute('aria-expanded', 'false');
+  }
+
+  function abrirMenu(avaliacao, botao) {
+    garantirEstilosDoMenu();
+    const raiz = elemento('div');
+    raiz.id = ID_MENU;
+    raiz.setAttribute('role', 'menu');
+    raiz.setAttribute('aria-label', 'Baixar contato para o Google');
+    const itens = [];
+    function adicionarItem(rotulo, detalhe, ids) {
+      const item = elemento('button');
+      item.type = 'button';
+      item.setAttribute('role', 'menuitem');
+      item.append(elemento('span', 'smt-contato-menu-rotulo', rotulo), elemento('span', 'smt-contato-menu-detalhe', detalhe));
+      item.addEventListener('click', function () {
+        fecharMenu();
+        botao.focus(); // o item sai do DOM: o foco volta ao ícone
+        baixarEscolha(avaliacao, ids);
+      });
+      raiz.appendChild(item);
+      itens.push(item);
+    }
+    avaliacao.opcoes.forEach(function (opcao) { adicionarItem(opcao.rotulo, mascararCelular(opcao.celular), [opcao.id]); });
+    raiz.appendChild(elemento('div', 'smt-contato-menu-separador')).setAttribute('role', 'separator');
+    adicionarItem('Os dois', '1 arquivo', avaliacao.opcoes.map(function (opcao) { return opcao.id; }));
+    document.body.appendChild(raiz);
+
+    // Abre embaixo do ícone (em cima se não couber), sempre dentro da tela.
+    const caixa = botao.getBoundingClientRect();
+    const largura = raiz.offsetWidth;
+    const altura = raiz.offsetHeight;
+    let topo = caixa.bottom + 4;
+    if (topo + altura > window.innerHeight - 8 && caixa.top - altura - 4 >= 8) topo = caixa.top - altura - 4;
+    raiz.style.left = Math.max(8, Math.min(caixa.left, window.innerWidth - largura - 8)) + 'px';
+    raiz.style.top = topo + 'px';
+
+    const menu = {
+      raiz,
+      botao,
+      chave: chaveDasOpcoes(avaliacao),
+      aoClicarFora: function (evento) {
+        if (!raiz.contains(evento.target) && !botao.contains(evento.target)) fecharMenu();
+      },
+      aoTeclar: function (evento) {
+        if (evento.key === 'Escape') {
+          evento.preventDefault();
+          evento.stopPropagation(); // um Esc fecha só o menu, não também outro painel aberto
+          fecharMenu();
+          botao.focus();
+        } else if (evento.key === 'ArrowDown' || evento.key === 'ArrowUp') {
+          evento.preventDefault();
+          const atual = itens.indexOf(document.activeElement);
+          const passo = evento.key === 'ArrowDown' ? 1 : -1;
+          const proximo = atual < 0 ? (passo > 0 ? 0 : itens.length - 1) : (atual + passo + itens.length) % itens.length;
+          itens[proximo].focus();
+        } else if (evento.key === 'Tab') {
+          fecharMenu();
+        }
+      },
+    };
+    menuAberto = menu;
+    document.addEventListener('mousedown', menu.aoClicarFora, true);
+    document.addEventListener('keydown', menu.aoTeclar, true);
+    window.addEventListener('resize', fecharMenu);
+    window.addEventListener('scroll', fecharMenu, true);
+    botao.setAttribute('aria-expanded', 'true');
+    itens[0].focus();
+  }
+
+  function chaveDasOpcoes(avaliacao) {
+    return avaliacao.opcoes.map(function (opcao) { return opcao.id + ':' + opcao.celular + ':' + opcao.nome; }).join('|');
+  }
+
+  function aoClicarBaixarCsv(evento) {
+    if (menuAberto) { // segundo clique no ícone fecha o menu
+      fecharMenu();
+      return;
+    }
     const avaliacao = avaliarContatoCsv(); // reavalia no clique: não confia no estado guardado no ícone
     if (!avaliacao.ok) {
       avisar(avaliacao.motivo);
       return;
     }
-    baixarArquivo(avaliacao.nomeArquivo, avaliacao.csv);
-    avisar('Contato baixado para importar no Google Contacts.'); // sem a raiz do CNPJ: se cair no console.info, não vaza dado de cliente
+    if (avaliacao.opcoes.length === 1) {
+      baixarEscolha(avaliacao, [avaliacao.opcoes[0].id]);
+      return;
+    }
+    abrirMenu(avaliacao, evento.currentTarget);
   }
 
   function avisar(mensagem) {
@@ -307,7 +470,17 @@
     const botaoCsv = campo.querySelector('.smt-retorno-acao-csv');
     if (botaoCsv) {
       const avaliacao = avaliarContatoCsv(dados);
-      const titulo = avaliacao.ok ? 'Baixar contato para o Google (CSV)' : 'Contato para o Google indisponível: ' + avaliacao.motivo;
+      const doisCelulares = avaliacao.ok && avaliacao.opcoes.length > 1;
+      const titulo = !avaliacao.ok ? 'Contato para o Google indisponível: ' + avaliacao.motivo
+        : doisCelulares ? 'Baixar contato para o Google (CSV): escolher o celular' : 'Baixar contato para o Google (CSV)';
+      if (menuAberto && (!doisCelulares || menuAberto.chave !== chaveDasOpcoes(avaliacao))) fecharMenu(); // o que havia para escolher mudou
+      if (doisCelulares) {
+        botaoCsv.setAttribute('aria-haspopup', 'menu');
+        if (!botaoCsv.hasAttribute('aria-expanded')) botaoCsv.setAttribute('aria-expanded', 'false');
+      } else {
+        botaoCsv.removeAttribute('aria-haspopup');
+        botaoCsv.removeAttribute('aria-expanded');
+      }
       botaoCsv.setAttribute('aria-disabled', avaliacao.ok ? 'false' : 'true');
       botaoCsv.style.opacity = avaliacao.ok ? '1' : '0.4';
       botaoCsv.style.cursor = avaliacao.ok ? 'pointer' : 'not-allowed';

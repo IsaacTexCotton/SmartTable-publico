@@ -27,6 +27,14 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.155.0', data: '04/12/2026',
+      mudancas: [
+        'O ícone de download do "Nome padronizado" agora também funciona só com o Celular do cadastro da empresa (campo "Celular"), mesmo sem Celular Responsável ou sem responsável cadastrado.',
+        'Quando o cliente tem os DOIS celulares (Responsável e Cadastro, números diferentes), o ícone abre um menu pequeno: Responsável, Cadastro ou Os dois. "Os dois" baixa um único CSV com os dois contatos, no formato do Google Contacts. O menu mostra só o DDD e os 4 últimos dígitos.',
+        'O contato do Celular do cadastro leva o nome padronizado sem o nome do responsável (o número não é dele). Se o responsável não tem nome e os dois vão juntos, o do cadastro termina em "- Empresa" para os dois nomes não ficarem iguais. Os dois campos com o mesmo número valem um contato só.',
+      ],
+    },
+    {
       versao: '1.154.0', data: '04/12/2026',
       mudancas: [
         'Novo ícone de download ao lado do ícone de copiar, no "Nome padronizado" do perfil: baixa um CSV com o nome padronizado e o Celular Responsável (como +55 DD 9XXXX-XXXX), pronto para importar no Google Contacts.',

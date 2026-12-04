@@ -116,7 +116,7 @@
         {
           titulo: 'Nome padronizado do contato', atalho: 'Copiar ou baixar CSV no perfil',
           resumo: 'Prepara um nome consistente para WhatsApp e Google Contacts.',
-          detalhes: 'O nome é montado a partir das informações disponíveis do responsável financeiro. A regra remove o CNPJ completo e sufixos societários finais, preservando a raiz empresarial para identificação. O ícone de download ao lado do copiar baixa um CSV com o nome e o Celular Responsável (+55 DD 9XXXX-XXXX) para importar no Google Contacts; sem razão social, raiz do CNPJ ou celular válido, o ícone fica apagado e diz o motivo.'
+          detalhes: 'O nome é montado a partir das informações disponíveis do responsável financeiro. A regra remove o CNPJ completo e sufixos societários finais, preservando a raiz empresarial para identificação. O ícone de download ao lado do copiar baixa um CSV para importar no Google Contacts (+55 DD 9XXXX-XXXX): o Celular Responsável, o Celular do cadastro ou os dois num arquivo só (com os dois diferentes, o ícone abre um menu para escolher). Sem razão social, raiz do CNPJ ou celular válido, o ícone fica apagado e diz o motivo.'
         },
       ]
     },
