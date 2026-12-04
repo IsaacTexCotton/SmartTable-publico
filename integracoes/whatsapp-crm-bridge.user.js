@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         SmartTable — Ponte WhatsApp Web / CRM
 // @namespace    https://github.com/IsaacTexCotton/SmartTable
-// @version      0.2.1
-// @description  Transfere, por clique explícito, o telefone visível ou o nome da conversa para a busca do SmartTable no CRM.
+// @version      0.3.0
+// @description  Transfere, por clique explícito, o telefone visível ou o nome da conversa (WhatsApp Web ou botão do WhatsApp Desktop) para a busca do SmartTable no CRM.
 // @match        https://web.whatsapp.com/*
 // @match        https://texhub.texcotton.com.br/crm/*
 // @updateURL    https://raw.githubusercontent.com/IsaacTexCotton/SmartTable-publico/main/integracoes/whatsapp-crm-bridge.user.js
@@ -22,6 +22,8 @@
   const KEY_RESULTADO = NS + '.resultado';
   const KEY_CONSUMIDOR = NS + '.consumidor';
   const EVENTO_BUSCA = 'smarttable:buscar-celular-whatsapp';
+  // Marcador na URL usado pelo botão do WhatsApp Desktop (integracoes/whatsapp-desktop/nucleo.py, MARCADOR).
+  const MARCADOR_BUSCA = 'smarttable-busca=';
   const MAX_IDADE_MS = 2 * 60 * 1000;
   // Identidade desta aba: se mais de uma aba do CRM receber a solicitação,
   // somente uma deve abrir a busca.
@@ -312,10 +314,76 @@
     atualizarBotao();
   }
 
+  // Mesmas regras para o pedido do WhatsApp Web e para o marcador do WhatsApp Desktop.
+  function validarConsulta(tipo, valorOriginal) {
+    const valor = tipo === 'nome'
+      ? String(valorOriginal ?? '').replace(/\s+/g, ' ').trim()
+      : normalizarTelefone(valorOriginal);
+    if (!['telefone', 'nome'].includes(tipo) || !valor
+      || (tipo === 'nome' && valor.length > 100)) {
+      return { erro: tipo === 'nome' ? 'O nome recebido não é válido para pesquisa.' : 'O telefone recebido não é válido para pesquisa.' };
+    }
+    return { tipo, valor };
+  }
+
   function iniciarCrm() {
     let processandoId = null;
     let encerrado = false;
     window.addEventListener('pagehide', () => { encerrado = true; }, { once: true });
+    const pagina = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
+
+    // Espera o Módulo 24 e dispara a Busca Rápida. Devolve {ok, mensagem}, ou null se a aba fechou.
+    async function entregarAoSmartTable(tipo, valor) {
+      const limite = Date.now() + 10000;
+      while (!encerrado && Date.now() < limite && typeof pagina.__buscaRapida?.buscarCelularExterno !== 'function') {
+        await new Promise((resolver) => window.setTimeout(resolver, 200));
+      }
+      if (encerrado) return null;
+      if (typeof pagina.__buscaRapida?.buscarCelularExterno !== 'function') {
+        return { ok: false, mensagem: 'SmartTable não está pronto nesta página do CRM. Atualize a página e tente novamente.' };
+      }
+      try {
+        // Prefixos mantêm o detail como string entre contextos do userscript.
+        // A ponte e o Módulo 24 também aceitam o formato antigo (telefone puro).
+        const detalhe = tipo === 'nome' ? 'nome:' + valor : 'telefone:' + valor;
+        const evento = new pagina.CustomEvent(EVENTO_BUSCA, { detail: detalhe });
+        pagina.document.dispatchEvent(evento);
+        if (!pagina.document.getElementById('smarttable-busca-rapida')) {
+          return { ok: false, mensagem: 'O SmartTable recebeu o pedido, mas não abriu a busca. Atualize o CRM e tente novamente.' };
+        }
+        return { ok: true, mensagem: 'Identificação transferida ao CRM. Confira a busca do SmartTable.' };
+      } catch {
+        return { ok: false, mensagem: 'Falha ao entregar a identificação ao SmartTable.' };
+      }
+    }
+
+    // Botão do WhatsApp Desktop (integracoes/whatsapp-desktop/): abre esta aba com
+    // #smarttable-busca=<tipo>:<valor>. O marcador sai da barra de endereço na hora, antes de qualquer
+    // espera, e só esta aba o tem: não passa pelo armazenamento do gerenciador nem pela trava entre abas.
+    async function processarMarcadorDaUrl() {
+      const hash = window.location.hash || '';
+      if (!hash.startsWith('#' + MARCADOR_BUSCA)) return;
+      try {
+        window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+      } catch { /* sem replaceState a busca ainda acontece; o termo só fica na barra */ }
+      let bruto = '';
+      try {
+        bruto = decodeURIComponent(hash.slice(1 + MARCADOR_BUSCA.length));
+      } catch {
+        mostrarAvisoWhatsapp('O endereço aberto pelo WhatsApp Desktop veio corrompido. Clique no botão de novo.');
+        return;
+      }
+      const separador = bruto.indexOf(':');
+      const consulta = separador > 0
+        ? validarConsulta(bruto.slice(0, separador), bruto.slice(separador + 1))
+        : { erro: 'O endereço aberto pelo WhatsApp Desktop não tem o tipo da busca. Clique no botão de novo.' };
+      if (consulta.erro) {
+        mostrarAvisoWhatsapp(consulta.erro);
+        return;
+      }
+      const resultado = await entregarAoSmartTable(consulta.tipo, consulta.valor);
+      if (resultado && !resultado.ok) mostrarAvisoWhatsapp(resultado.mensagem);
+    }
 
     async function processarPedido(pedido) {
       if (!pedido || typeof pedido !== 'object' || !pedido.id) return;
@@ -327,18 +395,9 @@
       }
 
       // Compatível com pedidos antigos (campo "telefone") durante atualizações.
-      const tipo = pedido.tipo || 'telefone';
-      const valorOriginal = pedido.valor ?? pedido.telefone ?? '';
-      const valor = tipo === 'nome'
-        ? String(valorOriginal).replace(/\s+/g, ' ').trim()
-        : normalizarTelefone(valorOriginal);
-      if (!['telefone', 'nome'].includes(tipo) || !valor
-        || (tipo === 'nome' && valor.length > 100)) {
-        GM_setValue(KEY_RESULTADO, {
-          id: pedido.id,
-          ok: false,
-          mensagem: tipo === 'nome' ? 'O nome recebido não é válido para pesquisa.' : 'O telefone recebido não é válido para pesquisa.',
-        });
+      const consulta = validarConsulta(pedido.tipo || 'telefone', pedido.valor ?? pedido.telefone ?? '');
+      if (consulta.erro) {
+        GM_setValue(KEY_RESULTADO, { id: pedido.id, ok: false, mensagem: consulta.erro });
         GM_setValue(KEY_PEDIDO, null);
         return;
       }
@@ -363,39 +422,16 @@
       if (consumidorConfirmado?.pedidoId !== pedido.id || consumidorConfirmado.tabId !== ID_ABA) return;
 
       processandoId = pedido.id;
-      const pagina = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
-      const limite = Date.now() + 10000;
-      while (!encerrado && Date.now() < limite && typeof pagina.__buscaRapida?.buscarCelularExterno !== 'function') {
-        await new Promise((resolver) => window.setTimeout(resolver, 200));
-      }
-
-      if (encerrado) {
-        processandoId = null;
-        return;
-      }
-
-      if (typeof pagina.__buscaRapida?.buscarCelularExterno !== 'function') {
-        GM_setValue(KEY_RESULTADO, { id: pedido.id, ok: false, mensagem: 'SmartTable não está pronto nesta página do CRM. Atualize a página e tente novamente.' });
-        GM_setValue(KEY_PEDIDO, null);
-        processandoId = null;
-        return;
-      }
-
       try {
-        // Prefixos mantêm o detail como string entre contextos do userscript.
-        // A ponte e o Módulo 24 também aceitam o formato antigo (telefone puro).
-        const detalhe = tipo === 'nome' ? 'nome:' + valor : 'telefone:' + valor;
-        const evento = new pagina.CustomEvent(EVENTO_BUSCA, { detail: detalhe });
-        pagina.document.dispatchEvent(evento);
-        if (!pagina.document.getElementById('smarttable-busca-rapida')) {
-          GM_setValue(KEY_RESULTADO, { id: pedido.id, ok: false, mensagem: 'O SmartTable recebeu o pedido, mas não abriu a busca. Atualize o CRM e tente novamente.' });
-        } else {
-          GM_setValue(KEY_RESULTADO, { id: pedido.id, ok: true, mensagem: 'Identificação transferida ao CRM. Confira a busca do SmartTable.' });
-        }
+        const resultado = await entregarAoSmartTable(consulta.tipo, consulta.valor);
+        // Aba fechada no meio: deixa o pedido para outra aba do CRM.
+        if (!resultado) return;
+        GM_setValue(KEY_RESULTADO, { id: pedido.id, ...resultado });
+        GM_setValue(KEY_PEDIDO, null);
       } catch {
         GM_setValue(KEY_RESULTADO, { id: pedido.id, ok: false, mensagem: 'Falha ao entregar a identificação ao SmartTable.' });
-      } finally {
         GM_setValue(KEY_PEDIDO, null);
+      } finally {
         processandoId = null;
       }
     }
@@ -407,6 +443,8 @@
     // Cobre o caso em que o CRM estava fechado quando o botão foi clicado.
     const pendente = GM_getValue(KEY_PEDIDO, null);
     if (pendente) void processarPedido(pendente);
+
+    void processarMarcadorDaUrl();
   }
 
   if (hostname === 'web.whatsapp.com') {
@@ -424,6 +462,7 @@
       nomeVisivelDoCabecalho,
       termoBuscaPorNome,
       obterConsultaDaConversa,
+      validarConsulta,
     });
   }
 })();
