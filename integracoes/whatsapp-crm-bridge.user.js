@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SmartTable — Ponte WhatsApp Web / CRM
 // @namespace    https://github.com/IsaacTexCotton/SmartTable
-// @version      0.5.2
+// @version      0.5.3
 // @description  Transfere, por clique explícito, o telefone visível ou o nome da conversa (WhatsApp Web ou botão do WhatsApp Desktop) para a busca do SmartTable no CRM, com busca em cascata (telefone, raiz do CNPJ, razão social). O botão do Desktop entrega na aba do CRM já aberta, por um canal local (127.0.0.1).
 // @match        https://web.whatsapp.com/*
 // @match        https://texhub.texcotton.com.br/crm/*
@@ -38,6 +38,23 @@
   // somente uma deve abrir a busca.
   const ID_ABA = String(Date.now()) + '-' + Math.random().toString(36).slice(2, 12);
   const hostname = window.location.hostname;
+
+  // Medição do canal com o botão do Desktop (ponte 0.5.3): imprime no console da aba do CRM só o nome fixo da etapa
+  // e um número (segundos, contagem ou código HTTP), nunca termo, telefone, nome nem endereço (regra 2 do AGENTS.md).
+  // Etapa fora da lista ou valor que não seja número finito é ignorado. Só marca eventos (pedido, falha de escuta);
+  // a consulta longa que termina vazia a cada ~25 s não imprime nada.
+  const ETAPAS_MEDICAO = new Set([
+    'escuta-iniciada', 'escuta-falhou', 'escuta-status', 'escuta-voltou', 'pedido-pegou', 'smarttable-pronto',
+    'entrega-ok', 'entrega-falhou', 'entrega-pagina-saiu', 'confirmacao-resposta', 'confirmacao-erro', 'aba-saindo-com-pedido',
+  ]);
+  function medir(etapa, valor, unidade = 's') {
+    if (!ETAPAS_MEDICAO.has(etapa) || typeof valor !== 'number' || !Number.isFinite(valor)) return;
+    try {
+      console.log('[ponte] ' + etapa + ': ' + (unidade === 's' ? valor.toFixed(2) : String(valor)) + unidade);
+    } catch { /* console indisponível: a medição nunca atrapalha a busca */ }
+  }
+  const emSegundos = (desde) => (Date.now() - desde) / 1000;
+  const abaVisivel = () => (document.visibilityState === 'visible' ? 1 : 0);
 
   function normalizarTelefone(valor) {
     let digitos = String(valor ?? '').replace(/\D/g, '');
@@ -372,16 +389,22 @@
   function iniciarCrm() {
     let processandoId = null;
     let encerrado = false;
-    window.addEventListener('pagehide', () => { encerrado = true; }, { once: true });
+    let pedidoDesde = null; // início do pedido do botão que esta aba está entregando (para medir)
+    window.addEventListener('pagehide', () => {
+      encerrado = true;
+      if (pedidoDesde !== null) medir('aba-saindo-com-pedido', emSegundos(pedidoDesde));
+    }, { once: true });
     const pagina = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
 
     // Espera o Módulo 24 e dispara a Busca Rápida. Devolve {ok, mensagem}, ou null se a aba fechou.
     async function entregarAoSmartTable(consultas) {
+      const inicioEspera = Date.now();
       const limite = Date.now() + 10000;
       while (!encerrado && Date.now() < limite && typeof pagina.__buscaRapida?.buscarCelularExterno !== 'function') {
         await new Promise((resolver) => window.setTimeout(resolver, 200));
       }
       if (encerrado) return null;
+      medir('smarttable-pronto', emSegundos(inicioEspera));
       if (typeof pagina.__buscaRapida?.buscarCelularExterno !== 'function') {
         return { ok: false, mensagem: 'SmartTable não está pronto nesta página do CRM. Atualize a página e tente novamente.' };
       }
@@ -452,9 +475,17 @@
     function escutarBotaoDesktop() {
       if (typeof GM_xmlhttpRequest !== 'function') return;
       let falhas = 0;
+      let falhouDesde = null;
       function tentarDepois() {
         falhas += 1;
+        if (falhouDesde === null) falhouDesde = Date.now();
+        medir('escuta-falhou', falhas, '');
         if (!encerrado) window.setTimeout(escutar, Math.min(10000, 2000 * falhas));
+      }
+      function escutaOk() {
+        if (falhouDesde !== null) medir('escuta-voltou', emSegundos(falhouDesde));
+        falhas = 0;
+        falhouDesde = null;
       }
       // ok=false avisa o botão de que a aba pegou o pedido mas NÃO conseguiu entregá-lo à Busca Rápida: ele então abre
       // uma aba nova em vez de dar o clique por atendido (antes a falha ficava só num aviso de 6,5 s na aba do CRM).
@@ -464,6 +495,9 @@
           url: CANAL_URL + '/recebido?id=' + encodeURIComponent(id) + (ok ? '' : '&ok=0'),
           headers: CANAL_CABECALHO,
           timeout: 5000,
+          onload: (resposta) => medir('confirmacao-resposta', Number(resposta?.status), ''),
+          onerror: () => medir('confirmacao-erro', 0, ''),
+          ontimeout: () => medir('confirmacao-erro', 5, 's'),
         });
       }
       async function receber(texto) {
@@ -472,13 +506,21 @@
         const id = typeof pedido?.id === 'string' ? pedido.id : '';
         const validada = validarLista(pedido?.consultas);
         if (!id) return;
+        medir('pedido-pegou', abaVisivel(), '');
         if (validada.erro) {
           confirmar(id);
           mostrarAvisoWhatsapp(validada.erro);
           return;
         }
+        pedidoDesde = Date.now();
         const resultado = await entregarAoSmartTable(validada.consultas);
-        if (resultado === null) return; // a aba fechou: sem confirmação o botão abre uma aba nova
+        const duracao = emSegundos(pedidoDesde);
+        pedidoDesde = null;
+        if (resultado === null) { // a aba fechou: sem confirmação o botão abre uma aba nova
+          medir('entrega-pagina-saiu', duracao);
+          return;
+        }
+        medir(resultado.ok === true ? 'entrega-ok' : 'entrega-falhou', duracao);
         confirmar(id, resultado.ok === true);
         if (!resultado.ok) mostrarAvisoWhatsapp(resultado.mensagem);
       }
@@ -492,12 +534,13 @@
             timeout: 40000,
             onload: (resposta) => {
               if (resposta.status === 200) {
-                falhas = 0;
+                escutaOk();
                 void receber(resposta.responseText).finally(escutar);
               } else if (resposta.status === 204) {
-                falhas = 0;
+                escutaOk();
                 escutar(); // sem timer: aba em segundo plano não pode ser atrasada
               } else {
+                medir('escuta-status', Number(resposta.status), '');
                 tentarDepois();
               }
             },
@@ -506,6 +549,7 @@
           });
         } catch { tentarDepois(); }
       }
+      medir('escuta-iniciada', abaVisivel(), '');
       escutar();
     }
 
