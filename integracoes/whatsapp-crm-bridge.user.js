@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SmartTable — Ponte WhatsApp Web / CRM
 // @namespace    https://github.com/IsaacTexCotton/SmartTable
-// @version      0.5.3
+// @version      0.5.4
 // @description  Transfere, por clique explícito, o telefone visível ou o nome da conversa (WhatsApp Web ou botão do WhatsApp Desktop) para a busca do SmartTable no CRM, com busca em cascata (telefone, raiz do CNPJ, razão social). O botão do Desktop entrega na aba do CRM já aberta, por um canal local (127.0.0.1).
 // @match        https://web.whatsapp.com/*
 // @match        https://texhub.texcotton.com.br/crm/*
@@ -492,7 +492,10 @@
       function confirmar(id, ok = true) {
         GM_xmlhttpRequest({
           method: 'POST',
-          url: CANAL_URL + '/recebido?id=' + encodeURIComponent(id) + (ok ? '' : '&ok=0'),
+          // Com a entrega ok, leva o título desta aba: o botão a acha na lista de abas do Chrome por ele para trazê-la
+          // para a frente (fica só em memória no botão, nunca impresso nem gravado). Título pode ter nome de cliente.
+          url: CANAL_URL + '/recebido?id=' + encodeURIComponent(id)
+            + (ok ? '&t=' + encodeURIComponent(String(document.title || '').slice(0, 300)) : '&ok=0'),
           headers: CANAL_CABECALHO,
           timeout: 5000,
           onload: (resposta) => medir('confirmacao-resposta', Number(resposta?.status), ''),
