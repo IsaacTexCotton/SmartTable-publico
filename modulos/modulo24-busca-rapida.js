@@ -68,8 +68,9 @@
 
   // Cascata de busca (v1.156.0). A ponte do WhatsApp manda uma lista de termos (telefone, raiz do CNPJ, razão
   // social, nome da conversa, primeira palavra). Cada um só é tentado se o anterior NÃO achou ninguém; erro de rede
-  // ou tempo esgotado não avança. Nome (razão, nome, primeira palavra) nunca abre o cliente direto: sempre lista,
-  // com aviso para conferir, porque o texto pode bater com outra empresa.
+  // ou tempo esgotado não avança. Achado por nome (razão, nome, primeira palavra) com UM só cliente abre direto, como o
+  // telefone e a raiz (decisão do usuário, 07/12/2026; antes pedia conferência). Com mais de um, lista com aviso para
+  // conferir, porque o texto pode bater com outra empresa.
   const MAX_TERMOS_CASCATA = 4;
   const ORIGENS_CASCATA = {
     telefone: { por: 'pelo telefone', porNome: false },
@@ -724,7 +725,7 @@
       }
 
       const conferirNome = Boolean(cascata && ORIGENS_CASCATA[cascata.atual.origem]?.porNome);
-      const decisao = decidir(achados, { permitirListaGrande: Boolean(celularBusca), semAbrirDireto: conferirNome });
+      const decisao = decidir(achados, { permitirListaGrande: Boolean(celularBusca) });
       if (decisao.acao === 'nenhum') {
         const falhasTelefone = celularBusca ? diagnosticoBuscaCelular.falhasDeLeitura : 0;
         if (cascata && cascata.fila.length > 0) {

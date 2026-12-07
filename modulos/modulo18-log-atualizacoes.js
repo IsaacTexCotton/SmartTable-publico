@@ -27,6 +27,12 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.157.0', data: '07/12/2026',
+      mudancas: [
+        'Busca rápida (Alt+B) vinda do WhatsApp: quando a busca pela razão social, pelo nome da conversa ou pela primeira palavra acha um só cliente, ele agora abre direto, como já acontecia com o telefone e a raiz do CNPJ. Antes aparecia uma lista pedindo conferência. Com mais de um cliente, a lista com o aviso de conferência continua igual.',
+      ],
+    },
+    {
       versao: '1.156.1', data: '07/12/2026',
       mudancas: [
         'Busca rápida (Alt+B) vinda do WhatsApp: se a busca por telefone não terminar (tempo esgotado ou falha ao consultar a lista do CRM), ela agora segue para a raiz do CNPJ, a razão social e a primeira palavra, em vez de parar. O aviso diz "A busca pelo telefone não terminou (...)" e, se nada for achado, o aviso final lembra que o telefone não foi concluído.',
