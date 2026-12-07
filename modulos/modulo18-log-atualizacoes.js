@@ -27,6 +27,13 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.156.1', data: '07/12/2026',
+      mudancas: [
+        'Busca rápida (Alt+B) vinda do WhatsApp: se a busca por telefone não terminar (tempo esgotado ou falha ao consultar a lista do CRM), ela agora segue para a raiz do CNPJ, a razão social e a primeira palavra, em vez de parar. O aviso diz "A busca pelo telefone não terminou (...)" e, se nada for achado, o aviso final lembra que o telefone não foi concluído.',
+        'Botão do WhatsApp Desktop (atualize a ponte para a versão 0.5.2): se a aba do CRM aberta recebe o pedido mas o SmartTable não consegue abrir a busca, o botão passa a abrir uma aba nova em vez de dar o clique por atendido; e ele espera mais tempo pela confirmação, para a busca não rodar em duas abas.',
+      ],
+    },
+    {
       versao: '1.156.0', data: '04/12/2026',
       mudancas: [
         'Busca rápida (Alt+B) em cascata quando ela vem do WhatsApp: se o telefone não achar ninguém, tenta a raiz do CNPJ; se ela também não achar (ou o CNPJ do nome da conversa estiver errado), tenta a razão social (ou o nome da conversa) e, por último, a primeira palavra. Cada termo só é tentado se o anterior não achou nenhum cliente. Falha de rede não pula para o próximo termo.',

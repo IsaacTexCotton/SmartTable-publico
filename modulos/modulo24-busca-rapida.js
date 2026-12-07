@@ -684,6 +684,21 @@
       ocupado = false;
       cancelarBuscaEmAndamento = null;
 
+      if (celularBusca && achados === null && cascata && cascata.fila.length > 0) {
+        // Telefone sem resposta (tempo esgotado ou falha de rede): a cascata segue pelos termos baratos (raiz, razão,
+        // palavra) em vez de parar, e o aviso final lembra que o telefone não foi concluído.
+        const anterior = cascata.atual;
+        const proximo = cascata.fila.shift();
+        cascata.telefoneNaoConcluiu = true;
+        cascata.atual = proximo;
+        cascata.tentados.push(proximo);
+        input.value = proximo.valor;
+        void buscar({
+          aviso: `A busca ${ORIGENS_CASCATA[anterior.origem].por} não terminou (${tempoEsgotado ? 'tempo esgotado' : 'falha na consulta'}). Buscando ${ORIGENS_CASCATA[proximo.origem].por}...`,
+        });
+        return;
+      }
+
       if (celularBusca && achados === null) {
         mostrarAviso(
           tempoEsgotado
@@ -725,7 +740,8 @@
           return;
         }
         if (cascata && cascata.tentados.length > 1) {
-          mostrarAviso(textoZeroCascata(cascata.tentados, cascata.incompletas + falhasTelefone), cascata.incompletas + falhasTelefone > 0 ? '#B54708' : '#B42318');
+          const incompleta = cascata.incompletas + falhasTelefone > 0 || cascata.telefoneNaoConcluiu === true;
+          mostrarAviso(textoZeroCascata(cascata.tentados, cascata.incompletas + falhasTelefone, cascata.telefoneNaoConcluiu === true), incompleta ? '#B54708' : '#B42318');
         } else if (celularBusca && diagnosticoBuscaCelular.falhasDeLeitura > 0) {
           mostrarAviso(`Busca incompleta: ${diagnosticoBuscaCelular.falhasDeLeitura} fichas não puderam ser verificadas; não é possível confirmar ausência de correspondência.`, '#B54708');
         } else {
@@ -850,10 +866,12 @@
   }
 
   /** "Nenhum cliente encontrado pelo telefone, pela raiz do CNPJ nem pela razão social." */
-  function textoZeroCascata(tentados, incompletas) {
+  function textoZeroCascata(tentados, incompletas, telefoneNaoConcluiu = false) {
     const por = tentados.map((t) => ORIGENS_CASCATA[t.origem].por);
     const lista = por.length > 1 ? `${por.slice(0, -1).join(', ')} nem ${por[por.length - 1]}` : por[0];
-    const ressalva = incompletas > 0 ? ` Atenção: a busca por telefone foi incompleta (${incompletas} fichas não verificadas).` : '';
+    const ressalva = telefoneNaoConcluiu
+      ? ' Atenção: a busca por telefone não terminou (tempo esgotado ou falha na consulta).'
+      : incompletas > 0 ? ` Atenção: a busca por telefone foi incompleta (${incompletas} fichas não verificadas).` : '';
     return `Nenhum cliente encontrado ${lista}.${ressalva}`;
   }
 
