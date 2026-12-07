@@ -44,7 +44,7 @@
   // este toast confirma qual versão carregou. Só este módulo faz o aviso.
   // v1.153.0 (decisão do usuário, 03/12/2026): o toast aparece só na primeira
   // carga de cada versão (a chave guarda a última avisada); o console, sempre.
-  const VERSAO_SMARTTABLE = '1.157.0';
+  const VERSAO_SMARTTABLE = '1.158.0';
   const CHAVE_VERSAO_AVISADA = 'smarttable_versao_avisada_v1';
 
   // Cada módulo se anuncia no Módulo 0 (registrarModuloCarregado); aqui só se

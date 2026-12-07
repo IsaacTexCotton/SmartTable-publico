@@ -27,6 +27,12 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.158.0', data: '07/12/2026',
+      mudancas: [
+        'Novo botão "📤 Exportar contatados" na barra da lista de clientes, ao lado de "Alertas gerais". Abre um painel com quantos contatos de hoje têm o número capturado, quais ficam de fora e o nome do lote; "Gerar arquivo" baixa o contatados_hoje_<lote>.json para o leitor de respostas do WhatsApp (guarde o arquivo só neste computador). Para isso, a cada contato pelo WhatsApp (Alt+S ou o botão da página) o SmartTable passa a guardar, só neste navegador e por 7 dias, o número usado no link e uma impressão digital do texto da primeira parte (o texto em si não é guardado). Nada muda no envio.',
+      ],
+    },
+    {
       versao: '1.157.0', data: '07/12/2026',
       mudancas: [
         'Busca rápida (Alt+B) vinda do WhatsApp: quando a busca pela razão social, pelo nome da conversa ou pela primeira palavra acha um só cliente, ele agora abre direto, como já acontecia com o telefone e a raiz do CNPJ. Antes aparecia uma lista pedindo conferência. Com mais de um cliente, a lista com o aviso de conferência continua igual.',

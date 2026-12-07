@@ -730,6 +730,37 @@
     setTimeout(() => { sucessoJaProcessado = false; }, CONFIG.TIMEOUT_SUCESSO_MS);
   }
 
+  // RETORNOS DO WHATSAPP (Módulo 49, Etapa 2): chama a função da página guardando a URL que ela entrega ao
+  // window.open (https://wa.me/<telefone>?text=...), o único instante em que o número exato e o texto da parte 1
+  // existem. Quando este embrulho roda, o Módulo 2 (protegido) já trocou o window.open pelo dele; o nosso entra
+  // por cima, só repassa a chamada e sai antes do dele. Falha aqui nunca atrapalha a abertura do WhatsApp.
+  function chamarCapturandoUrlDoWhatsApp(fn, contexto, args) {
+    if (window.__checagemRetornosAbrindoWhatsApp === true || typeof window.__retornosExportar?.capturarContato !== 'function') {
+      return fn.apply(contexto, args);
+    }
+    const openAnterior = window.open;
+    let urlCapturada = null;
+    const capturador = function (url, ...resto) {
+      if (urlCapturada === null && url != null) urlCapturada = String(url);
+      return openAnterior.call(window, url, ...resto);
+    };
+    let instalado = false;
+    try {
+      window.open = capturador;
+      instalado = window.open === capturador;
+    } catch (erro) { /* window.open travado: segue sem capturar */ }
+    try {
+      return fn.apply(contexto, args);
+    } finally {
+      if (instalado && window.open === capturador) window.open = openAnterior;
+      if (urlCapturada !== null) {
+        try { window.__retornosExportar.capturarContato(urlCapturada); } catch (erro) {
+          console.warn('[Fila] Não consegui capturar o contato para os retornos -- o envio segue normal.');
+        }
+      }
+    }
+  }
+
   // Detecta o sucesso do registro observando window.abrirWhatsAppCliente(),
   // função nativa da página que o Módulo 2 (protegido) chama nos DOIS
   // caminhos, sempre e só depois que o registro na API deu certo.
@@ -764,7 +795,7 @@
         } catch (erro) {
           console.error('[Fila] Erro ao processar sucesso do registro -- o WhatsApp abre normalmente mesmo assim.', erro);
         }
-        return fn.apply(this, args);
+        return chamarCapturandoUrlDoWhatsApp(fn, this, args);
       };
       envolvida.__smartTableEnvolvida = true;
       return envolvida;

@@ -921,6 +921,8 @@
     'Aviso de Suspensão',
     'Celular no Systêxtil',
     'Desempenho',
+    'Retornos: Núcleo',
+    'Retornos: Exportar',
   ]);
 
   const modulosCarregadosRegistrados = new Set();
