@@ -134,6 +134,14 @@
     }
   }
 
+  /**
+   * Capturas do dia com razão social e fantasia completadas pela lista da página (existe na lista de clientes, onde
+   * fica o botão). A captura do contato é feita na tela do cliente, onde a lista não está.
+   */
+  function capturasParaExportar(dia) {
+    return nucleo().completarCadastro(lerCapturasDoDia(dia), window.CLIENTES);
+  }
+
   /** Apaga capturas e lotes antigos. Roda uma vez por carregamento. */
   function limparAntigos() {
     try {
@@ -202,7 +210,7 @@
     const n = nucleo();
     if (!n) return { disponivel: false };
     const dia = chaveDia(agora);
-    const capturas = lerCapturasDoDia(dia);
+    const capturas = capturasParaExportar(dia);
     const tabela = lerTabela();
     const lotesDoDia = Object.keys(tabela.lotes).filter((l) => tabela.lotes[l].data === n.dataIsoLocal(agora));
     const proximo = n.proximoLote(agora, Object.keys(tabela.lotes));
@@ -260,7 +268,7 @@
     const n = nucleo();
     if (!n) return { ok: false, motivo: 'Núcleo dos retornos não carregou (Módulo 48).' };
     const agora = opcoes.agora || new Date();
-    const capturas = lerCapturasDoDia(chaveDia(agora));
+    const capturas = capturasParaExportar(chaveDia(agora));
     const tabela = lerTabela();
     podarTabela(tabela, agora);
     let lote;

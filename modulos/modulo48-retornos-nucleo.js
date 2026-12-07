@@ -273,6 +273,35 @@
     return captura;
   }
 
+  /**
+   * Completa razão social e fantasia das capturas que vieram sem elas, a partir da lista de clientes da
+   * página (`window.CLIENTES`, que só existe na LISTA). Na tela do cliente a lista não está na página, então a
+   * captura do contato costuma sair sem esses nomes; o botão de exportar vive na lista, onde ela existe.
+   * Não muda as capturas recebidas e não sobrescreve nome que já veio.
+   *
+   * @param {object[]} capturas Já conferidas.
+   * @param {object[]} listaDeClientes Cada item com `cnpj`, `razaoSocial` e `nomeFantasia`.
+   * @returns {object[]} Cópia, com `rs`/`nf` preenchidos quando a lista os tem.
+   */
+  function completarCadastro(capturas, listaDeClientes) {
+    const porCnpj = new Map();
+    for (const cliente of Array.isArray(listaDeClientes) ? listaDeClientes : []) {
+      const chave = cliente && chaveDoCnpj(cliente.cnpj);
+      if (chave && !porCnpj.has(chave)) porCnpj.set(chave, cliente);
+    }
+    return (capturas || []).map((captura) => {
+      if (captura.rs || captura.nf) return captura;
+      const cliente = porCnpj.get(captura.c);
+      if (!cliente) return captura;
+      const completa = Object.assign({}, captura);
+      const rs = texto120(cliente.razaoSocial);
+      const nf = texto120(cliente.nomeFantasia);
+      if (rs) completa.rs = rs;
+      if (nf) completa.nf = nf;
+      return completa;
+    });
+  }
+
   /* ---------------------------------------------------------------------
    * 6. MONTAGEM DO ARQUIVO contatados_hoje_<lote>.json
    * --------------------------------------------------------------------- */
@@ -387,6 +416,7 @@
     proximoLote,
     apelidoDoCliente,
     conferirCaptura,
+    completarCadastro,
     montarContatadosHoje,
     contarContatosSemCaptura,
     nomeDoArquivo,

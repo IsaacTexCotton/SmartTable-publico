@@ -27,6 +27,12 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.158.1', data: '07/12/2026',
+      mudancas: [
+        'Exportar contatados: o arquivo saía sem a razão social e a fantasia do cliente, porque a lista de clientes do CRM não existe na tela do cliente, onde o contato é feito. Agora esses nomes são lidos da lista no momento de exportar (o botão fica na lista), e o painel avisa quantas linhas ficaram sem nome. Cliente que já quitou e saiu da lista continua sem nome.',
+      ],
+    },
+    {
       versao: '1.158.0', data: '07/12/2026',
       mudancas: [
         'Novo botão "📤 Exportar contatados" na barra da lista de clientes, ao lado de "Alertas gerais". Abre um painel com quantos contatos de hoje têm o número capturado, quais ficam de fora e o nome do lote; "Gerar arquivo" baixa o contatados_hoje_<lote>.json para o leitor de respostas do WhatsApp (guarde o arquivo só neste computador). Para isso, a cada contato pelo WhatsApp (Alt+S ou o botão da página) o SmartTable passa a guardar, só neste navegador e por 7 dias, o número usado no link e uma impressão digital do texto da primeira parte (o texto em si não é guardado). Nada muda no envio.',
