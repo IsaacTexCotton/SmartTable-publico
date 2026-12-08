@@ -27,6 +27,12 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.159.0', data: '08/12/2026',
+      mudancas: [
+        'Novo botão "📥 Importar retornos" na barra da lista de clientes, ao lado de "📤 Exportar contatados". Você escolhe o status_<lote>.json e os resumos da IA; o SmartTable confere tudo (lote, versão, apelidos) e, se algo estiver errado, não grava nada e diz o motivo. Mostra a prévia de cada cliente com o texto que será registrado e, depois da sua confirmação, registra o retorno de cada cliente pela tela dele (formulário de contato do CRM), conferindo na aba Contatos. O ENSAIO vem ligado: percorre os clientes sem gravar nada; a gravação real pede uma segunda confirmação. Tem botão Parar, limite de 250 registros por execução e histórico para nunca gravar o mesmo cliente duas vezes. O resumo da IA vai com os marcadores como estão (ex.: [TELEFONE]). Se este navegador perdeu a tabela de apelidos, escolha também o contatados_hoje_<lote>.json para recuperá-la. Antes da primeira gravação real, valide com a TI ou o responsável pelo CRM.',
+      ],
+    },
+    {
       versao: '1.158.1', data: '07/12/2026',
       mudancas: [
         'Exportar contatados: o arquivo saía sem a razão social e a fantasia do cliente, porque a lista de clientes do CRM não existe na tela do cliente, onde o contato é feito. Agora esses nomes são lidos da lista no momento de exportar (o botão fica na lista), e o painel avisa quantas linhas ficaram sem nome. Cliente que já quitou e saiu da lista continua sem nome.',

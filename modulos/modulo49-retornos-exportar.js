@@ -456,6 +456,7 @@
     exportar,
     lerCapturasDoDia,
     lerTabela,
+    gravarTabela,
     baixarTexto,
     limparAntigos,
     abrirPainel,

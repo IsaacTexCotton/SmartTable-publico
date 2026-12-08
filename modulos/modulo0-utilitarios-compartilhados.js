@@ -923,6 +923,8 @@
     'Desempenho',
     'Retornos: Núcleo',
     'Retornos: Exportar',
+    'Retornos: Importar (núcleo)',
+    'Retornos: Importar',
   ]);
 
   const modulosCarregadosRegistrados = new Set();
