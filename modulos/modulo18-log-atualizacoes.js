@@ -27,6 +27,12 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.159.1', data: '09/12/2026',
+      mudancas: [
+        'Importar retornos: o CRM real recarrega a página do cliente depois de Salvar, e o importador entendia isso como "não confirmado" e parava na primeira gravação, mesmo com o contato já registrado. Agora ele guarda a contagem de contatos de antes do clique e, depois da recarga, confere a aba Contatos do cliente (voltando à página dele, se preciso) antes de dar como gravado. Continua sem repetir nenhum clique em Salvar; sem prova na aba, a fila para e manda conferir.',
+      ],
+    },
+    {
       versao: '1.159.0', data: '08/12/2026',
       mudancas: [
         'Novo botão "📥 Importar retornos" na barra da lista de clientes, ao lado de "📤 Exportar contatados". Você escolhe o status_<lote>.json e os resumos da IA; o SmartTable confere tudo (lote, versão, apelidos) e, se algo estiver errado, não grava nada e diz o motivo. Mostra a prévia de cada cliente com o texto que será registrado e, depois da sua confirmação, registra o retorno de cada cliente pela tela dele (formulário de contato do CRM), conferindo na aba Contatos. O ENSAIO vem ligado: percorre os clientes sem gravar nada; a gravação real pede uma segunda confirmação. Tem botão Parar, limite de 250 registros por execução e histórico para nunca gravar o mesmo cliente duas vezes. O resumo da IA vai com os marcadores como estão (ex.: [TELEFONE]). Se este navegador perdeu a tabela de apelidos, escolha também o contatados_hoje_<lote>.json para recuperá-la. Antes da primeira gravação real, valide com a TI ou o responsável pelo CRM.',

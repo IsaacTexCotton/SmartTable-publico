@@ -328,6 +328,37 @@
     gravarFila(fila);
   }
 
+  function pararIncerto(fila, item) {
+    marcar(fila, item, 'incerto');
+    registrarEstado(fila.id, item.apelido, 'incerto');
+    fila.parar = true;
+    encerrar(fila, 'incerto');
+  }
+
+  /**
+   * Cliente "em andamento" ao carregar a página: o Salvar já foi acionado e a página recarregou. Sem a contagem de
+   * contatos de ANTES do clique (fila antiga) ou sem prova na aba Contatos, continua incerto e a fila para. Se esta
+   * página não é a do cliente, abre a dele UMA vez só para conferir (nenhum clique em Salvar).
+   */
+  async function verificarDepoisDaRecarga(fila, item) {
+    const antes = item.antes;
+    const valido = antes && Number.isInteger(antes.total) && Number.isInteger(antes.marcados);
+    if (!valido) { pararIncerto(fila, item); return; }
+    if (cnpjAberto() !== item.cnpj) {
+      if (item.verificando) { pararIncerto(fila, item); return; }
+      item.verificando = true;
+      if (!gravarFila(fila) || !irPara(item.url)) pararIncerto(fila, item);
+      return;
+    }
+    if (await esperarConfirmacao(antes.total, antes.marcados, item.texto)) {
+      marcar(fila, item, 'gravado');
+      registrarEstado(fila.id, item.apelido, 'gravado');
+      await seguir(fila);
+      return;
+    }
+    pararIncerto(fila, item);
+  }
+
   /** Próximo passo da fila: parar, terminar, ir à página do cliente ou processar o cliente desta página. */
   async function avancar() {
     const fila = lerFila();
@@ -338,11 +369,9 @@
     const item = fila.itens.find((i) => i.estado === 'pendente' || i.estado === 'em_andamento');
     if (!item) { encerrar(fila, 'concluida'); return; }
     if (item.estado === 'em_andamento') {
-      // A página recarregou no meio da gravação: não se sabe se salvou. Nunca repetir.
-      marcar(fila, item, 'incerto');
-      registrarEstado(fila.id, item.apelido, 'incerto');
-      fila.parar = true;
-      encerrar(fila, 'incerto');
+      // A página recarregou no meio da gravação (o CRM real recarrega a página do cliente depois de Salvar). Nunca
+      // repetir o clique: só se VERIFICA a aba Contatos contra a contagem guardada antes do clique.
+      await verificarDepoisDaRecarga(fila, item);
       return;
     }
     if (cnpjAberto() !== item.cnpj) {
@@ -492,7 +521,10 @@
     if (antesDeGravar) { await falhar(fila, item, 'ja_gravado_antes'); return; }
 
     // Estado "em andamento" na fila e "incerto" no histórico ANTES de acionar Salvar: queda ou recarga a partir daqui
-    // nunca levam a uma segunda gravação.
+    // nunca levam a uma segunda gravação. A contagem de contatos de ANTES vai junto, para provar depois da recarga.
+    const totalAntes = contatosDaAba().length;
+    const marcadosAntes = marcados(item.texto).length;
+    item.antes = { total: totalAntes, marcados: marcadosAntes };
     item.estado = 'em_andamento';
     if (!gravarFila(fila)) { await falhar(fila, item, 'historico_nao_gravou'); return; }
     if (!registrarEstado(fila.id, item.apelido, 'incerto')) {
@@ -501,8 +533,6 @@
       encerrar(fila, 'historico');
       return;
     }
-    const totalAntes = contatosDaAba().length;
-    const marcadosAntes = marcados(item.texto).length;
     try {
       lido.resultado.click();
       preencher(lido.resumo, item.texto);
