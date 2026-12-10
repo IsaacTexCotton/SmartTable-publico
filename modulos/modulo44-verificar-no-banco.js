@@ -9,8 +9,9 @@
  * nem gravado no CRM por este módulo). Texto e desenho aprovados pelo usuário em 23/11/2026.
  *
  * A REGRA DO ALERTA (decisão do usuário, 01/12/2026, SUBSTITUI a que espelhava o `precisaAlerta` do CRM; ver docs/recursos/verificar-no-banco.md):
- *   cliente de CARTÓRIO (SCPC "n" da página, o mesmo critério do Módulo 45) com título aberto (`!__pago`), `diasAtraso` >= 10, com `sitCobrancaCodigo`
- *   e que CONTINUA na posição COBRANCA (`posicaoDescricao`). Título sem posição, em CARTORIO, PROTESTO ou NAO PROTESTAR não alerta; cliente com SCPC "s"
+ *   (v1.158.0, decisão do usuário, 09/12/2026: o corte fixo de 10 dias virou o PRAZO do Módulo 1) cliente de CARTÓRIO (SCPC "n" da página, o mesmo
+ *   critério do Módulo 45) com título aberto (`!__pago`), com `sitCobrancaCodigo`, que CONTINUA na posição COBRANCA (`posicaoDescricao`) quando
+ *   hoje >= o 1º dia útil depois do último dia (`prazosDe().dataEncaminhamento`), ou o 2º dia útil depois dele se o portador é o Itaú. Título sem posição, em CARTORIO, PROTESTO ou NAO PROTESTAR não alerta; cliente com SCPC "s"
  *   não alerta nenhum título; SCPC ilegível = leitura impossível (`null`, nunca "nenhum alerta"). Como a regra deixou de ser a do CRM, a conferência
  *   com os ícones `span.titulo-alerta` da tela foi retirada.
  *
@@ -33,7 +34,11 @@
     ID_AVISO: 'smarttable-aviso-verificar-banco',
     ID_FORMULARIO: 'smarttable-formulario-verificar-banco',
     // Regra do usuário (ver o cabeçalho). `posicaoDescricao` COBRANCA é fato confirmado (docs/crm-e-armadilhas.md); o código numérico dela não é.
-    DIAS_PARA_ALERTA: 10, // vale a partir de (>=) este atraso
+    // Prazo (decisão do usuário, 09/12/2026): o título de cliente de cartório ainda em COBRANCA alerta a partir do dia útil seguinte ao último dia
+    // (`dataEncaminhamento` do Módulo 1) e, no Itaú, do 2º dia útil depois do último dia.
+    PORTADORES_LENTOS: ['ITAU'], // o mesmo critério do Módulo 1 (PORTADORES_CARTORIO_LENTO_PARA_ATUALIZAR), repetido por ele não ser exposto
+    DIAS_UTEIS_APOS_ULTIMO_DIA: 1,
+    DIAS_UTEIS_APOS_ULTIMO_DIA_LENTO: 2,
     POSICAO_COBRANCA: 'COBRANCA',
     Z_INDEX_POPUP: window.__smartTableUtil?.Z_INDEX_POPUP,
   });
@@ -111,17 +116,55 @@
     return v === 's' || v === 'n' ? v : null;
   };
 
-  /** A regra do título (sem o SCPC, que é do cliente). Não lança: dado estranho = sem alerta. */
-  function tituloEmCobrancaHaDezDias(titulo) {
-    if (!titulo || typeof titulo !== 'object' || titulo.__pago) return false;
-    if (!(titulo.diasAtraso >= CONFIG.DIAS_PARA_ALERTA)) return false;
-    if (!titulo.sitCobrancaCodigo) return false;
-    return String(titulo.posicaoDescricao ?? '').trim().toUpperCase() === CONFIG.POSICAO_COBRANCA;
+  const semAcento = (v) => window.__smartTableUtil.semAcento(v, { caixa: 'maiuscula' }); // Módulo 0
+  const calendario = () => (typeof window.__avisoCobranca?.prazosDe === 'function' && typeof window.__avisoCobranca?.feriados === 'function' ? window.__avisoCobranca : null);
+  const hojeNormalizado = (hoje) => window.__smartTableUtil?.normalizarData?.(hoje || new Date()) ?? null;
+
+  /** Dia útil (nem sábado, domingo ou feriado do Módulo 1). `feriados(ano)` devolve as chaves AAAA-MM-DD. */
+  function ehDiaUtil(data, cal) {
+    const d = data.getDay();
+    if (d === 0 || d === 6) return false;
+    const chave = `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, '0')}-${String(data.getDate()).padStart(2, '0')}`;
+    return !cal.feriados(data.getFullYear()).includes(chave);
   }
 
-  /** O título alerta: cliente de cartório (SCPC "n") + a regra do título. Não lança: dado estranho = sem alerta. */
-  function precisaAlerta(titulo, scpc) {
-    return normalizarScpc(scpc) === 'n' && tituloEmCobrancaHaDezDias(titulo);
+  /** A data (meio-dia) em que o título passa a alertar; `null` se o vencimento não é uma data ISO válida. */
+  function dataDoAlerta(titulo, cal) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(titulo.dataVencimento ?? ''));
+    if (!m) return null;
+    const conferida = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    if (conferida.getMonth() !== Number(m[2]) - 1 || conferida.getDate() !== Number(m[3])) return null; // 45/13 não existe: o Date "rola" e enganaria
+    let prazos;
+    try { prazos = cal.prazosDe(`${m[3]}/${m[2]}/${m[1]}`); } catch (e) { return null; }
+    const base = prazos?.dataLimitePagamento;
+    if (!(base instanceof Date) || Number.isNaN(base.getTime())) return null;
+    const lento = CONFIG.PORTADORES_LENTOS.some((n) => semAcento(titulo.portadorDescricao).includes(n));
+    let faltam = lento ? CONFIG.DIAS_UTEIS_APOS_ULTIMO_DIA_LENTO : CONFIG.DIAS_UTEIS_APOS_ULTIMO_DIA;
+    const d = new Date(base.getTime());
+    let guarda = 0;
+    while (faltam > 0) {
+      d.setDate(d.getDate() + 1);
+      if (ehDiaUtil(d, cal)) faltam -= 1;
+      if (++guarda > 30) return null;
+    }
+    return d;
+  }
+
+  /** A regra do título (sem o SCPC, que é do cliente). Não lança: dado estranho = sem alerta. */
+  function tituloForaDoPrazo(titulo, hoje) {
+    if (!titulo || typeof titulo !== 'object' || titulo.__pago) return false;
+    if (!titulo.sitCobrancaCodigo) return false;
+    if (String(titulo.posicaoDescricao ?? '').trim().toUpperCase() !== CONFIG.POSICAO_COBRANCA) return false;
+    const cal = calendario();
+    const agora = hojeNormalizado(hoje);
+    if (!cal || !agora) return false;
+    const alerta = dataDoAlerta(titulo, cal);
+    return !!alerta && agora.getTime() >= alerta.getTime();
+  }
+
+  /** O título alerta: cliente de cartório (SCPC "n") + a regra do título. `hoje` opcional (testes). Não lança: dado estranho = sem alerta. */
+  function precisaAlerta(titulo, scpc, hoje) {
+    return normalizarScpc(scpc) === 'n' && tituloForaDoPrazo(titulo, hoje);
   }
 
   const textoSimples = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
@@ -138,7 +181,7 @@
     const lista = window.__TITULOS_ABERTOS__;
     if (!Array.isArray(lista)) return null;
     const scpc = scpcDaPagina(document);
-    if (!scpc) return null;
+    if (!scpc || !calendario()) return null;
     const vistos = new Set();
     return lista.filter((t) => {
       if (!precisaAlerta(t, scpc)) return false;
@@ -203,13 +246,13 @@
    * SCPC do cliente ("n"/"s", em qualquer caixa). Pura: não lê a página aberta nem o registro. Lista que não é lista, ou SCPC que não é "n" nem "s" =
    * `null` (leitura impossível, diferente de "nenhum"). SCPC "s" = `[]`.
    */
-  function chavesComAlerta(lista, scpc) {
+  function chavesComAlerta(lista, scpc, hoje) {
     if (!Array.isArray(lista)) return null;
     const cliente = normalizarScpc(scpc);
-    if (!cliente) return null;
+    if (!cliente || !calendario()) return null;
     const chaves = [];
     lista.forEach((t) => {
-      if (!precisaAlerta(t, cliente)) return;
+      if (!precisaAlerta(t, cliente, hoje)) return;
       const k = chaveDoTitulo(t);
       if (!chaves.includes(k)) chaves.push(k);
     });
@@ -302,7 +345,7 @@
       document.body.appendChild(avisoEl);
     }
     const titulo = no('h3', CLASSES.titulo, lista.length ? `Verificar no banco (${lista.length})` : 'Verificar no banco');
-    const subtitulo = no('p', CLASSES.subtitulo, lista.length ? `Estes títulos estão vencidos há ${CONFIG.DIAS_PARA_ALERTA} dias ou mais, sem negativação, cartório ou protesto.` : '');
+    const subtitulo = no('p', CLASSES.subtitulo, lista.length ? 'Estes títulos passaram do prazo de encaminhamento ao cartório e continuam em cobrança.' : '');
     const topo = no('div', CLASSES.topo, null, [no('div', CLASSES.topoEsquerda, null, [no('div', CLASSES.iconeCaixa, null, [icone(CLASSES.icone, CAMINHO_AVISO)]), no('div', null, null, [titulo, subtitulo])])]);
     const linhas = lista.map((t) => {
       const botao = no('button', CLASSES.botaoDoCartao, 'Registrar');

@@ -27,6 +27,12 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.160.0', data: '10/12/2026',
+      mudancas: [
+        'Aviso "Verificar no banco": em vez de esperar 10 dias de atraso, avisa quando o título de cliente de cartório foge do prazo e continua em cobrança: a partir do 1º dia útil depois do último dia para pagamento, e do 2º dia útil depois dele quando o portador é o Itaú. O texto do aviso mudou para "Estes títulos passaram do prazo de encaminhamento ao cartório e continuam em cobrança."',
+      ],
+    },
+    {
       versao: '1.159.1', data: '09/12/2026',
       mudancas: [
         'Importar retornos: o CRM real recarrega a página do cliente depois de Salvar, e o importador entendia isso como "não confirmado" e parava na primeira gravação, mesmo com o contato já registrado. Agora ele guarda a contagem de contatos de antes do clique e, depois da recarga, confere a aba Contatos do cliente (voltando à página dele, se preciso) antes de dar como gravado. Continua sem repetir nenhum clique em Salvar; sem prova na aba, a fila para e manda conferir.',
