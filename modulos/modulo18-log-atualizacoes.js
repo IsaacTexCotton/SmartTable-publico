@@ -27,6 +27,12 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.161.0', data: '10/12/2026',
+      mudancas: [
+        'Exportar contatados: o painel ganhou a escolha "Hoje" ou "Último dia útil" (na segunda-feira, a sexta; considera os feriados do aviso de cobrança). Com o último dia útil marcado, o painel mostra o dia e as contagens dele e "Gerar arquivo" baixa o lote desse dia, para o coletor ler na manhã seguinte. O painel abre sempre em "Hoje".',
+      ],
+    },
+    {
       versao: '1.160.0', data: '10/12/2026',
       mudancas: [
         'Aviso "Verificar no banco": em vez de esperar 10 dias de atraso, avisa quando o título de cliente de cartório foge do prazo e continua em cobrança: a partir do 1º dia útil depois do último dia para pagamento, e do 2º dia útil depois dele quando o portador é o Itaú. O texto do aviso mudou para "Estes títulos passaram do prazo de encaminhamento ao cartório e continuam em cobrança."',

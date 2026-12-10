@@ -312,16 +312,18 @@
    * mesmo apelido, na ordem do primeiro contato; dois números ou dois contatos
    * do mesmo cliente são duas linhas com o mesmo apelido (design, item 3).
    * Captura com número que a coleta recusaria fica de fora e é contada.
-   * Só entram capturas do dia de `agora`.
+   * Só entram capturas do dia de `dia` (padrão: o dia de `agora`). O campo `data` do arquivo é esse dia (o coletor
+   * exige que todo `contatado_em` seja dele); `gerado_em` é sempre o instante de `agora`.
    *
    * @param {object} entrada
    * @param {object[]} entrada.capturas Registros já conferidos (conferirCaptura).
    * @param {Date} entrada.agora
    * @param {string} entrada.lote
+   * @param {Date} [entrada.dia] Dia dos contatos, quando não é hoje (lote de ontem).
    * @returns {{arquivo: object, tabela: object, resumo: object}|null} null se não sobrou nenhuma linha.
    */
-  function montarContatadosHoje({ capturas, agora, lote }) {
-    const hoje = dataIsoLocal(agora);
+  function montarContatadosHoje({ capturas, agora, lote, dia }) {
+    const hoje = dataIsoLocal(dia || agora);
     const resumo = { linhas: 0, clientes: 0, foraDoDia: 0, telefoneRecusado: 0, semNome: 0, semImpressao: 0 };
     const doDia = [];
     for (const captura of capturas || []) {

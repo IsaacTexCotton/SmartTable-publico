@@ -14,7 +14,8 @@
  *      cliente SÓ no localStorage e baixa o arquivo por Blob (o instalador usa
  *      @grant none: não existe GM_setValue nem GM_download).
  *   3. BOTÃO "📤 Exportar contatados" na barra da lista de clientes (ao lado de
- *      "Alertas gerais"; aprovado pelo Isaac em 07/12/2026) e o painel com as
+ *      "Alertas gerais"; aprovado pelo Isaac em 07/12/2026) e o painel com a escolha
+ *      do dia (Hoje ou Último dia útil, 10/12/2026: na segunda lê a sexta), as
  *      contagens, o lote e "Gerar arquivo". O painel só mostra números.
  *
  * Armazenamento (localStorage, só neste navegador):
@@ -49,6 +50,20 @@
 
   function chaveDia(data) {
     return data.getFullYear() * 10000 + (data.getMonth() + 1) * 100 + data.getDate();
+  }
+
+  /**
+   * O dia dos contatos que a exportação trata: `agora` (0) ou um dia anterior, até o que as capturas guardam.
+   * Devolve `agora` mesmo quando é hoje; para outro dia, meio-dia dele (a convenção do projeto contra virada de horário).
+   *
+   * @param {Date} agora
+   * @param {number} [diasAtras] 0 = hoje, 1 = ontem...
+   * @returns {Date|null} null se `diasAtras` não for um inteiro de 0 até DIAS_CAPTURAS.
+   */
+  function diaDosContatos(agora, diasAtras = 0) {
+    if (!Number.isInteger(diasAtras) || diasAtras < 0 || diasAtras > CONFIG_RETORNOS.DIAS_CAPTURAS) return null;
+    if (diasAtras === 0) return agora;
+    return new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() - diasAtras, 12, 0, 0);
   }
 
   function chaveDasCapturas(dia) {
@@ -204,19 +219,25 @@
    * O que a exportação de agora levaria, sem gravar nem baixar nada. Só números.
    *
    * @param {Date} [agora]
+   * @param {number} [diasAtras] 0 = hoje (padrão), 1 = ontem... (as capturas ficam 7 dias).
    * @returns {object}
    */
-  function resumoDoDia(agora = new Date()) {
+  function resumoDoDia(agora = new Date(), diasAtras = 0) {
     const n = nucleo();
     if (!n) return { disponivel: false };
-    const dia = chaveDia(agora);
+    const diaEscolhido = diaDosContatos(agora, diasAtras);
+    if (!diaEscolhido) return { disponivel: false };
+    const dia = chaveDia(diaEscolhido);
     const capturas = capturasParaExportar(dia);
     const tabela = lerTabela();
-    const lotesDoDia = Object.keys(tabela.lotes).filter((l) => tabela.lotes[l].data === n.dataIsoLocal(agora));
-    const proximo = n.proximoLote(agora, Object.keys(tabela.lotes));
-    const montagem = n.montarContatadosHoje({ capturas, agora, lote: proximo });
+    const lotesDoDia = Object.keys(tabela.lotes).filter((l) => tabela.lotes[l].data === n.dataIsoLocal(diaEscolhido));
+    const proximo = n.proximoLote(diaEscolhido, Object.keys(tabela.lotes));
+    const montagem = n.montarContatadosHoje({ capturas, agora, lote: proximo, dia: diaEscolhido });
     return {
       disponivel: true,
+      diasAtras,
+      nomeDoDia: nomeDoDia(diasAtras, agora),
+      data: n.dataIsoLocal(diaEscolhido),
       capturas: capturas.length,
       linhas: montagem.resumo.linhas,
       clientes: montagem.resumo.clientes,
@@ -254,6 +275,41 @@
     }
   }
 
+  const DIAS_DA_SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+
+  /** 'hoje', 'ontem' ou o dia da semana (ex.: 'sexta'), para as mensagens. */
+  function nomeDoDia(diasAtras, agora = new Date()) {
+    if (diasAtras === 0) return 'hoje';
+    if (diasAtras === 1) return 'ontem';
+    const d = diaDosContatos(agora, diasAtras);
+    return d ? DIAS_DA_SEMANA[d.getDay()] : `${diasAtras} dias atrás`;
+  }
+
+  /**
+   * Quantos dias atrás foi o último dia útil antes de hoje: 1 de terça a sexta, 3 na segunda (sexta), mais se houver
+   * feriado. Dia útil = nem sábado, domingo nem feriado do Módulo 1 (`__avisoCobranca.feriados(ano)`, chaves
+   * AAAA-MM-DD). Sem o Módulo 1, só fim de semana conta. Se nada servir dentro do que as capturas guardam, 1.
+   *
+   * @param {Date} [agora]
+   * @returns {number}
+   */
+  function diasDoUltimoDiaUtil(agora = new Date()) {
+    let feriados = () => [];
+    try {
+      if (typeof window.__avisoCobranca?.feriados === 'function') feriados = (ano) => window.__avisoCobranca.feriados(ano) || [];
+    } catch (erro) { /* sem calendário: só fim de semana */ }
+    for (let atras = 1; atras <= CONFIG_RETORNOS.DIAS_CAPTURAS; atras += 1) {
+      const d = diaDosContatos(agora, atras);
+      const semana = d.getDay();
+      if (semana === 0 || semana === 6) continue;
+      const chave = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      let feriado = false;
+      try { feriado = feriados(d.getFullYear()).includes(chave); } catch (erro) { /* idem */ }
+      if (!feriado) return atras;
+    }
+    return 1;
+  }
+
   /**
    * Gera o lote do dia: monta o arquivo, grava a tabela e baixa. A tabela é
    * gravada ANTES do download: se o armazenamento falhar, nada é baixado (um
@@ -262,24 +318,31 @@
    * @param {object} [opcoes]
    * @param {boolean} [opcoes.baixar] Padrão true.
    * @param {Date} [opcoes.agora]
-   * @returns {{ok: boolean, motivo?: string, lote?: string, nomeArquivo?: string, resumo?: object}}
+   * @param {number} [opcoes.diasAtras] 0 = contatos de hoje (padrão), 1 = de ontem... O lote e o campo `data` do
+   *   arquivo levam o dia dos contatos; só o `gerado_em` é o instante da exportação.
+   * @returns {{ok: boolean, motivo?: string, lote?: string, data?: string, nomeArquivo?: string, resumo?: object}}
    */
   function exportar(opcoes = {}) {
     const n = nucleo();
     if (!n) return { ok: false, motivo: 'Núcleo dos retornos não carregou (Módulo 48).' };
     const agora = opcoes.agora || new Date();
-    const capturas = capturasParaExportar(chaveDia(agora));
+    const diasAtras = opcoes.diasAtras === undefined ? 0 : opcoes.diasAtras;
+    const diaEscolhido = diaDosContatos(agora, diasAtras);
+    if (!diaEscolhido) {
+      return { ok: false, motivo: `Dia inválido: escolha de 0 (hoje) a ${CONFIG_RETORNOS.DIAS_CAPTURAS} dias atrás.` };
+    }
+    const capturas = capturasParaExportar(chaveDia(diaEscolhido));
     const tabela = lerTabela();
     podarTabela(tabela, agora);
     let lote;
     try {
-      lote = n.proximoLote(agora, Object.keys(tabela.lotes));
+      lote = n.proximoLote(diaEscolhido, Object.keys(tabela.lotes));
     } catch (erro) {
       return { ok: false, motivo: erro.message };
     }
-    const montagem = n.montarContatadosHoje({ capturas, agora, lote });
+    const montagem = n.montarContatadosHoje({ capturas, agora, lote, dia: diaEscolhido });
     if (!montagem.arquivo) {
-      return { ok: false, motivo: 'Nenhum contato de hoje com número capturado.', resumo: montagem.resumo };
+      return { ok: false, motivo: `Nenhum contato de ${nomeDoDia(diasAtras, agora)} com número capturado.`, resumo: montagem.resumo };
     }
     tabela.lotes[lote] = montagem.tabela;
     if (!gravarTabela(tabela)) {
@@ -289,18 +352,27 @@
     if (opcoes.baixar !== false && !baixarTexto(nomeArquivo, JSON.stringify(montagem.arquivo, null, 2))) {
       return { ok: false, motivo: 'O navegador não deixou baixar o arquivo.', lote, resumo: montagem.resumo };
     }
-    return { ok: true, lote, nomeArquivo, resumo: montagem.resumo };
+    return { ok: true, lote, data: n.dataIsoLocal(diaEscolhido), nomeDoDia: nomeDoDia(diasAtras, agora), nomeArquivo, resumo: montagem.resumo };
   }
 
   /* ---------------------------------------------------------------------
    * 4. BOTÃO E PAINEL (só na lista de clientes; aprovado pelo Isaac em 07/12/2026)
    * --------------------------------------------------------------------- */
-  const IDS = { BOTAO: 'smarttable-botao-exportar-contatados', PAINEL: 'smarttable-painel-exportar-contatados' };
+  const IDS = {
+    BOTAO: 'smarttable-botao-exportar-contatados',
+    PAINEL: 'smarttable-painel-exportar-contatados',
+    SELETOR_DIA: 'smarttable-exportar-contatados-dia',
+  };
   const CORES = {
     tinta: '#16232F', texto: '#344054', apagado: '#98a2b3', borda: '#d0d5dd', fundo: '#ffffff',
     perigo: '#B42318', sucesso: '#067647',
   };
   let painelEl = null;
+  // Dia dos contatos que o painel trata: 0 = hoje ou o último dia útil (lote lido no dia seguinte; Isaac, 10/12/2026:
+  // "último dia útil, seria o mais ideal": na segunda lê a sexta). Volta a hoje ao abrir.
+  let diasAtrasEscolhido = 0;
+  let redesenharPainel = () => {};
+  let opcoesDeDia = [];
 
   function el(tag, props, estilo) {
     const e = document.createElement(tag);
@@ -317,19 +389,27 @@
     if (!painelEl) return;
     painelEl.remove();
     painelEl = null;
+    redesenharPainel = () => {};
   }
 
   function plural(n, singular, pluralTexto) {
     return `${n} ${n === 1 ? singular : pluralTexto}`;
   }
 
+  /** '2026-12-09' -> '09/12'. */
+  function diaMes(iso) {
+    const partes = String(iso || '').split('-');
+    return partes.length === 3 ? `${partes[2]}/${partes[1]}` : '';
+  }
+
   /** Linhas de texto do painel, só com números (nunca nome, número de telefone ou CNPJ). */
   function linhasDoResumo(r) {
     if (!r.disponivel) return [{ texto: 'O núcleo dos retornos não carregou. Recarregue a página.', alerta: true }];
     const linhas = [];
+    const dia = r.diasAtras > 0 ? `${r.nomeDoDia || nomeDoDia(r.diasAtras)} (${diaMes(r.data)})` : 'hoje';
     linhas.push({ texto: r.linhas === 0
-      ? 'Nenhum contato de hoje com número capturado.'
-      : `Contatos de hoje com número capturado: ${r.linhas} (${plural(r.clientes, 'cliente', 'clientes')}).` });
+      ? `Nenhum contato de ${dia} com número capturado.`
+      : `Contatos de ${dia} com número capturado: ${r.linhas} (${plural(r.clientes, 'cliente', 'clientes')}).` });
     if (r.contatosSemCaptura > 0) {
       linhas.push({ texto: `${plural(r.contatosSemCaptura, 'contato do Diário', 'contatos do Diário')} sem número capturado ficam de fora ` +
         '(feitos antes desta versão ou por "Números diferentes").', aviso: true });
@@ -340,13 +420,23 @@
     if (r.semNome > 0) {
       linhas.push({ texto: `${plural(r.semNome, 'linha', 'linhas')} sem nome do cadastro: o nome dela não será mascarado nas mensagens.`, aviso: true });
     }
-    linhas.push({ texto: `Lote que será gerado: ${r.proximoLote}` + (r.lotesDeHoje > 0 ? ` (já houve ${plural(r.lotesDeHoje, 'lote', 'lotes')} hoje).` : '.') });
+    linhas.push({ texto: `Lote que será gerado: ${r.proximoLote}` + (r.lotesDeHoje > 0 ? ` (já houve ${plural(r.lotesDeHoje, 'lote', 'lotes')} ${r.diasAtras > 0 ? 'deste dia' : 'hoje'}).` : '.') });
     return linhas;
+  }
+
+  /** Escolhe o dia dos contatos do painel aberto: 0 = hoje ou os dias atrás do último dia útil. Outro valor é ignorado. */
+  function escolherDia(diasAtras) {
+    if (!opcoesDeDia.some((opcao) => opcao.diasAtras === diasAtras)) return false;
+    diasAtrasEscolhido = diasAtras;
+    redesenharPainel();
+    return true;
   }
 
   function abrirPainel() {
     window.__smartTableUtil?.fecharOutrosPaineis?.('retornosExportar');
     fecharPainel();
+    diasAtrasEscolhido = 0;
+    opcoesDeDia = [{ diasAtras: 0, rotulo: 'Hoje' }, { diasAtras: diasDoUltimoDiaUtil(new Date()), rotulo: 'Último dia útil' }];
 
     painelEl = el('div', { id: IDS.PAINEL }, {
       position: 'fixed', bottom: '112px', left: '16px', zIndex: window.__smartTableUtil?.Z_INDEX_POPUP,
@@ -367,6 +457,23 @@
     topo.appendChild(fechar);
     painelEl.appendChild(topo);
 
+    // Escolha do dia dos contatos: Hoje (padrão) ou o último dia útil. Aprovada pelo Isaac em 10/12/2026.
+    const seletor = el('div', { id: IDS.SELETOR_DIA }, { display: 'flex', gap: '0', marginBottom: '10px' });
+    seletor.setAttribute('role', 'group');
+    seletor.setAttribute('aria-label', 'Dia dos contatos');
+    const botoesDeDia = opcoesDeDia.map((opcao, indice) => {
+      const botaoDia = el('button', { type: 'button', textContent: opcao.rotulo }, {
+        flex: '1', padding: '6px 10px', fontSize: '13px', fontWeight: '600', cursor: 'pointer',
+        border: `1px solid ${CORES.tinta}`, borderRadius: indice === 0 ? '6px 0 0 6px' : '0 6px 6px 0',
+        marginLeft: indice === 0 ? '0' : '-1px',
+      });
+      botaoDia.dataset.diasAtras = String(opcao.diasAtras);
+      botaoDia.addEventListener('click', () => escolherDia(opcao.diasAtras));
+      seletor.appendChild(botaoDia);
+      return botaoDia;
+    });
+    painelEl.appendChild(seletor);
+
     const corpo = el('div', {}, { display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '13px', lineHeight: '1.4' });
     painelEl.appendChild(corpo);
     const status = el('div', {}, { fontSize: '12px', marginTop: '8px', minHeight: '0' });
@@ -377,7 +484,13 @@
     });
 
     function desenhar() {
-      const r = resumoDoDia();
+      botoesDeDia.forEach((botaoDia) => {
+        const ativo = Number(botaoDia.dataset.diasAtras) === diasAtrasEscolhido;
+        botaoDia.setAttribute('aria-pressed', ativo ? 'true' : 'false');
+        botaoDia.style.background = ativo ? CORES.tinta : CORES.fundo;
+        botaoDia.style.color = ativo ? '#fff' : CORES.tinta;
+      });
+      const r = resumoDoDia(new Date(), diasAtrasEscolhido);
       corpo.textContent = '';
       linhasDoResumo(r).forEach((linha) => {
         corpo.appendChild(el('div', { textContent: linha.texto }, { color: linha.alerta ? CORES.perigo : linha.aviso ? '#B45309' : CORES.texto }));
@@ -389,10 +502,11 @@
     }
 
     gerar.addEventListener('click', () => {
-      const r = exportar();
+      const r = exportar({ diasAtras: diasAtrasEscolhido });
       if (r.ok) {
         status.style.color = CORES.sucesso;
-        status.textContent = `✓ ${r.nomeArquivo} baixado (${plural(r.resumo.linhas, 'linha', 'linhas')}). Guarde-o só neste computador.`;
+        const doDia = diasAtrasEscolhido > 0 ? `, contatos de ${r.nomeDoDia} ${diaMes(r.data)}` : '';
+        status.textContent = `✓ ${r.nomeArquivo} baixado (${plural(r.resumo.linhas, 'linha', 'linhas')}${doDia}). Guarde-o só neste computador.`;
       } else {
         status.style.color = CORES.perigo;
         status.textContent = r.motivo;
@@ -400,6 +514,8 @@
       desenhar();
     });
 
+    // Trocar o dia refaz as contagens e apaga o resultado do arquivo anterior.
+    redesenharPainel = () => { status.textContent = ''; desenhar(); };
     painelEl.appendChild(gerar);
     painelEl.appendChild(status);
     document.body.appendChild(painelEl);
@@ -462,6 +578,8 @@
     abrirPainel,
     fecharPainel,
     alternarPainel,
+    escolherDia,
+    diasDoUltimoDiaUtil,
     criarBotao,
     linhasDoResumo,
     estaAberto: () => painelEl !== null,
