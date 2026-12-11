@@ -1136,11 +1136,11 @@
     // O formato escolhido so decide qual HTML vai para a captura; coleta,
     // classificacao, totalizador e avisos sao os mesmos. Desktop = relatorio
     // de sempre. Celular = layout vertical proprio (360px): ate 5 titulos em
-    // cards, 6 e 7 em lista compacta, 8 ou mais em uma linha por titulo.
+    // cards, 6 a 10 em lista compacta, 11 ou mais em uma linha por titulo.
     const FORMATOS = ['celular', 'desktop'];
     const CHAVE_FORMATO = 'smarttable_aviso_formato_v1';
     const LIMITE_CARDS = 5;            // 1 a 5 titulos: cards
-    const LIMITE_LISTA_COMPACTA = 7;   // 6 e 7: lista compacta; acima de 7: uma linha por titulo (sem teto)
+    const LIMITE_LISTA_COMPACTA = 10;  // 6 a 10: lista compacta; acima de 10 (11+): uma linha por titulo (sem teto)
     const LARGURA_CELULAR_PX = 768;   // so o padrao do 1o acesso, nunca a fonte de verdade
     let _formatoDaSessao = null;      // clique desta pagina (vale mesmo se o storage falhar)
 
@@ -1245,7 +1245,7 @@
         }).join(''));
     }
 
-    // Lista compacta (6 e 7 titulos): 3 linhas por titulo, sem cabecalho
+    // Lista compacta (6 a 10 titulos): 3 linhas por titulo, sem cabecalho
     // de colunas. Com o nome no cabecalho, a 3a linha leva so o selo.
     function montarListaCompacta(registros, nome) {
         return envolverTitulos(registros.map(r => {
@@ -1275,7 +1275,7 @@
         }).join(''));
     }
 
-    // Uma linha por titulo (8 ou mais, sem teto): colunas Titulo | Venc. | Saldo | Atraso, com o
+    // Uma linha por titulo (11 ou mais, sem teto): colunas Titulo | Venc. | Saldo | Atraso, com o
     // fundo e a barra da situacao; a razao social desce para uma 2a linha quando ha mais de uma.
     // SEM filete entre as linhas (decisao do usuario, 11/12/2026: o filete claro parecia um vao
     // no html2canvas-pro): so a mudanca de cor separa; a margem negativa do bloco nao e usada aqui.

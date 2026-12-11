@@ -27,6 +27,12 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.166.0', data: '11/12/2026',
+      mudancas: [
+        'Relatório (Alt+R) no formato Celular: o modelo de uma linha por título (título, vencimento, saldo e atraso, com a legenda embaixo) agora só é usado com mais de 10 títulos vencidos, ou seja, a partir de 11. De 6 a 10 títulos o relatório sai em lista compacta; até 5, em cards.',
+      ],
+    },
+    {
       versao: '1.165.0', data: '11/12/2026',
       mudancas: [
         'Relatório (Alt+R), os dois formatos: sem vão entre os títulos. Cada título tem a barra de cor contínua de ponta a ponta e só um filete fino separa um do outro (antes havia um vão e a barra era cortada); no Celular com 8 ou mais títulos nem o filete: só a mudança de cor separa as linhas. "1 dia" agora aparece no singular (antes saía "1 dias"). As cores do relatório ficaram mais fortes na barra e no fundo, com os mesmos matizes (vermelho segue vermelho, âmbar segue âmbar); o contraste é conferido por teste, e a barra do aviso de último dia acompanha. A tela do CRM não mudou de cor.',
