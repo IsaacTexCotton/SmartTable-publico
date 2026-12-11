@@ -27,6 +27,13 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.165.0', data: '11/12/2026',
+      mudancas: [
+        'Relatório (Alt+R), os dois formatos: sem vão entre os títulos. Cada título tem a barra de cor contínua de ponta a ponta e só um filete fino separa um do outro (antes havia um vão e a barra era cortada); no Celular com 8 ou mais títulos nem o filete: só a mudança de cor separa as linhas. "1 dia" agora aparece no singular (antes saía "1 dias"). As cores do relatório ficaram mais fortes na barra e no fundo, com os mesmos matizes (vermelho segue vermelho, âmbar segue âmbar); o contraste é conferido por teste, e a barra do aviso de último dia acompanha. A tela do CRM não mudou de cor.',
+        'Relatório no formato Celular: a data do título agora vem com "Venc."; até 5 títulos saem em cards, 6 e 7 em lista compacta e, de 8 em diante (sem limite), uma linha por título (título, vencimento, saldo e atraso, com a razão social numa segunda linha quando há mais de uma), com a legenda das cores em lista logo abaixo. Cabeçalho: com uma razão social, só o nome dela; com duas ou mais, sem cabeçalho.',
+      ],
+    },
+    {
       versao: '1.164.0', data: '11/12/2026',
       mudancas: [
         'Importar retornos: cliente que quitou e saiu da lista do CRM antes da importação agora pode ser registrado. Na hora do contato, o SmartTable passa a guardar (só neste navegador) o código da página do cliente, e a importação abre a página por esse código quando o cliente não está mais na lista. A prévia avisa quantos serão abertos assim (rode o ensaio antes) e, para os que não têm o código guardado, mostra um bloco com os apelidos para você registrar à mão.',

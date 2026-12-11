@@ -164,6 +164,11 @@
     //   indigo               = trilho SCPC
     //   violeta              = flag operacional interno
     //
+    // `relatorio` (v1.165.0, AUTORIZADO pelo usuario em 11/12/2026, visual aprovado no
+    // artefato "Laboratorio do Relatorio"): cores SO da imagem do relatorio (Alt+R), mesmos
+    // matizes de tint/rail, com trilho mais profundo e fundo "medio". tint/rail acima seguem
+    // pintando a tela do CRM e o Modulo 17; nao os troque aqui sem pedir.
+    // Contraste (tests/relatorio-contraste.test.js): texto/fundo >= 7, barra/fundo >= 3, selo >= 4,5.
     const SITUACOES = {
         // texto/tint 15.4 AAA | rail/tint 5.96 AA
         EM_ATRASO: {
@@ -171,6 +176,7 @@
             rotulo: () => 'Em atraso',
             rotuloLegenda: 'Em atraso (1 a 5 dias)',
             tint: '#EDF1F5', rail: '#4E5D6C', corTexto: '#151A21',
+            relatorio: { rail: '#3E4C5A', tint: '#DCE4EB' },
             pintaTela: false
         },
         // texto/tint 15.5 AAA | rail/tint 5.51 AA
@@ -179,6 +185,7 @@
             rotulo: (reg) => 'Prazo final em ' + formatarDataBr(reg.prazos.dataLimitePagamento),
             rotuloLegenda: 'Prazo final prorrogado (6º dia em dia não útil)',
             tint: '#F5F1EA', rail: '#6B5F52', corTexto: '#151A21',
+            relatorio: { rail: '#594E42', tint: '#EBE2D3' },
             pintaTela: false
         },
         // texto/tint 14.9 AAA | rail/tint 6.30 AA
@@ -189,6 +196,7 @@
             rotulo: () => 'Último dia para pagamento',
             rotuloLegenda: 'Último dia para pagamento',
             tint: '#FBE9E3', rail: '#A3251A', corTexto: '#151A21',
+            relatorio: { rail: '#8A1C13', tint: '#F6D3C9' },
             pintaTela: true,
             aviso: {
                 titulo: 'Cartório — Último dia para pagamento',
@@ -211,6 +219,7 @@
             rotulo: () => 'Em cartório',
             rotuloLegenda: 'Em cartório',
             tint: '#F8E7B0', rail: '#7A5A0C', corTexto: '#151A21',
+            relatorio: { rail: '#65480A', tint: '#F3D985' },
             pintaTela: true
         },
         // texto/tint 14.6 AAA | rail/tint 8.28 AAA
@@ -219,6 +228,7 @@
             rotulo: () => 'Negativado (SCPC)',
             rotuloLegenda: 'Negativado (SCPC)',
             tint: '#E7EAF6', rail: '#313A8C', corTexto: '#151A21',
+            relatorio: { rail: '#273078', tint: '#D3D9EF' },
             pintaTela: true
         },
         // texto/tint 14.8 AAA | rail/tint 7.39 AAA
@@ -230,6 +240,7 @@
             rotuloLegenda: 'Verificar posição no sistema',
             rotuloLegendaCliente: 'Vencido',
             tint: '#EFEAF4', rail: '#54407C', corTexto: '#151A21',
+            relatorio: { rail: '#45336A', tint: '#E1D8EC' },
             pintaTela: true
         },
         // v1.57.0 (AUTORIZADO pelo usuário em 29/09/2026, com o visual
@@ -244,6 +255,7 @@
             rotulo: () => 'Vencido',
             rotuloLegenda: 'Vencido',
             tint: '#EDF1F5', rail: '#4E5D6C', corTexto: '#151A21',
+            relatorio: { rail: '#3E4C5A', tint: '#DCE4EB' },
             pintaTela: false
         }
     };
@@ -942,6 +954,11 @@
             : '';
     }
 
+    // "1 dia" no singular (v1.165.0): o relatorio escrevia "1 dias".
+    function textoDias(n) {
+        return Number(n) === 1 ? '1 dia' : n + ' dias';
+    }
+
     // Selo da situacao (rotulo e cores vem so do SITUACOES). Usado pelo
     // Desktop e pelo Celular.
     // CAUSA RAIZ DE VERDADE (depois de seis rodadas de ajuste de CSS que não
@@ -954,17 +971,21 @@
     // `cheio` (so o Celular): fundo na cor do rail e texto branco, para as
     // situacoes de acao. Sem ele, o selo e o de sempre (Desktop inalterado).
     function seloSituacao(s, r, tamanho, cheio) {
+        const trilho = s.relatorio.rail;
         return '<span style="padding:3px 9px; border-radius:3px; ' +
             'font-size:' + (tamanho || '11.5px') + '; font-weight:700; letter-spacing:0.01em; ' +
-            'border:1px solid ' + s.rail + '; color:' + (cheio ? '#FFFFFF' : s.rail) + '; ' +
-            'background:' + (cheio ? s.rail : 'rgba(255,255,255,0.55)') + ';">' +
+            'border:1px solid ' + trilho + '; color:' + (cheio ? '#FFFFFF' : trilho) + '; ' +
+            'background:' + (cheio ? trilho : 'rgba(255,255,255,0.55)') + ';">' +
             esc(rotuloDocumento(s, r)) + '</span>';
     }
+
+    const FILETE_SOBRE_FUNDO = 'rgba(255,255,255,0.7)';
 
     function montarLinhas(registros) {
         return registros.map(r => {
             const s = SITUACOES[r.situacaoKey];
-            const celula = 'padding:11px 14px; border-bottom:1px solid ' + TOKENS.divisor +
+            // v1.165.0: filete claro sobre o fundo colorido (antes cinza, que cortava a barra).
+            const celula = 'padding:11px 14px; border-bottom:1px solid ' + FILETE_SOBRE_FUNDO +
                            '; color:' + s.corTexto + ';';
             // nowrap: com razão social longa, a tabela (layout automático)
             // espreme as demais colunas até a largura mínima do conteúdo --
@@ -974,17 +995,20 @@
 
             const marca = marcaDivergencia(r);
 
-            return '<tr style="background:' + s.tint + ';">' +
+            return '<tr style="background:' + s.relatorio.tint + ';">' +
                 // Rail: barra de cor a esquerda. Segundo canal de diferenciacao,
-                // legivel mesmo em preto e branco ou sob compressao.
-                '<td style="' + celula + ' font-weight:600; border-left:3px solid ' + s.rail + ';">' +
+                // legivel mesmo em preto e branco ou sob compressao. v1.165.0: 6px
+                // continuos (tabela "separate", sem espaco entre linhas). NAO use
+                // box-shadow inset aqui: no html2canvas-pro (que gera a imagem) ele sai com
+                // ~3px e um fio fantasma na coluna; border-left:6px sai identico ao navegador.
+                '<td style="' + celula + ' font-weight:600; border-left:6px solid ' + s.relatorio.rail + ';">' +
                     esc(r.titulo) + '</td>' +
                 '<td style="' + numerica + ' text-align:center;">' + esc(r.parcela) + '</td>' +
                 '<td style="' + celula + '">' + esc(r.razaoSocial) + '</td>' +
                 '<td style="' + numerica + ' text-align:center;">' + esc(r.vencimentoTexto) + '</td>' +
                 '<td style="' + numerica + ' text-align:right;">' + esc(r.saldoTexto) + '</td>' +
                 '<td style="' + numerica + ' text-align:center;">' +
-                    r.diasAtrasoReal + ' dias' + marca + '</td>' +
+                    textoDias(r.diasAtrasoReal) + marca + '</td>' +
                 '<td style="' + celula + ' text-align:center; white-space:nowrap;">' +
                     seloSituacao(s, r) +
                 '</td>' +
@@ -1004,7 +1028,7 @@
                     'color:' + TOKENS.tinta2 + ';">' +
                     // Amostra reproduz o par tint+rail da linha, nao um quadrado chapado.
                     '<span style="width:16px; height:12px; border-radius:2px; flex-shrink:0; ' +
-                    'background:' + s.tint + '; border-left:3px solid ' + s.rail + ';"></span>' +
+                    'background:' + s.relatorio.tint + '; border-left:3px solid ' + s.relatorio.rail + ';"></span>' +
                     esc(rotuloLegendaDocumento(s)) + '</div>';
             })
             .join('');
@@ -1030,8 +1054,8 @@
 
             const cfg = fluxoDoAviso === 'SCPC' ? SITUACOES.ULTIMO_DIA.avisoScpc : SITUACOES.ULTIMO_DIA.aviso;
             const corBarra = fluxoDoAviso === 'SCPC'
-                ? SITUACOES.NEGATIVADO_SCPC.rail
-                : SITUACOES.ULTIMO_DIA.rail;
+                ? SITUACOES.NEGATIVADO_SCPC.relatorio.rail
+                : SITUACOES.ULTIMO_DIA.relatorio.rail;
 
             return '<div style="display:flex; gap:10px; margin-top:16px; width:100%; ' +
                 'flex-wrap:wrap; box-sizing:border-box;">' +
@@ -1111,11 +1135,12 @@
     //
     // O formato escolhido so decide qual HTML vai para a captura; coleta,
     // classificacao, totalizador e avisos sao os mesmos. Desktop = relatorio
-    // de sempre. Celular = layout vertical proprio (420px): ate 5 titulos em
-    // cards, 6 ou mais em lista compacta.
+    // de sempre. Celular = layout vertical proprio (360px): ate 5 titulos em
+    // cards, 6 e 7 em lista compacta, 8 ou mais em uma linha por titulo.
     const FORMATOS = ['celular', 'desktop'];
     const CHAVE_FORMATO = 'smarttable_aviso_formato_v1';
-    const LIMITE_CARDS = 5;
+    const LIMITE_CARDS = 5;            // 1 a 5 titulos: cards
+    const LIMITE_LISTA_COMPACTA = 7;   // 6 e 7: lista compacta; acima de 7: uma linha por titulo (sem teto)
     const LARGURA_CELULAR_PX = 768;   // so o padrao do 1o acesso, nunca a fonte de verdade
     let _formatoDaSessao = null;      // clique desta pagina (vale mesmo se o storage falhar)
 
@@ -1179,96 +1204,163 @@
         return [...nomes][0];
     }
 
+    // Bloco unico (v1.165.0): os titulos do Celular nao tem vao entre si. Cada um e uma barra de
+    // cor de 6px continua + o conteudo com um filete de 1px embaixo (nada de margin entre
+    // titulos). O contorno arredondado recorta o conjunto e a margem negativa esconde o filete
+    // do ultimo.
+    function envolverTitulos(itens) {
+        return '<div style="border:1px solid ' + TOKENS.divisor + '; border-radius:6px; overflow:hidden;">' +
+            '<div style="margin-bottom:-1px;">' + itens + '</div></div>';
+    }
+
+    function barraDoTitulo(s) {
+        return '<div style="width:6px; flex-shrink:0; background:' + s.relatorio.rail + ';"></div>';
+    }
+
     // Card detalhado (1 a 5 titulos), fundo neutro: a cor fica na barra e no
     // selo. Prioridade: titulo, saldo, atraso, parcela, vencimento, situacao.
     function montarCards(registros, nome) {
-        return registros.map(r => {
+        return envolverTitulos(registros.map(r => {
             const s = SITUACOES[r.situacaoKey];
             const cheio = SELO_CHEIO.includes(r.situacaoKey);
-            return '<div style="background:' + TOKENS.papel + '; border:1px solid ' + TOKENS.divisor + '; ' +
-                'border-left:6px solid ' + s.rail + '; ' +
-                'border-radius:6px; padding:12px 14px; margin-bottom:8px; color:' + s.corTexto + ';">' +
+            return '<div style="display:flex; background:' + TOKENS.papel + '; color:' + s.corTexto + ';">' +
+                barraDoTitulo(s) +
+                '<div style="flex:1; min-width:0; padding:12px 14px; border-bottom:1px solid ' + TOKENS.divisor + ';">' +
                 '<div style="font-size:18px; font-weight:700; letter-spacing:-0.1px;">' +
                     'Título nº ' + esc(r.titulo) + '</div>' +
                 '<div style="display:flex; justify-content:space-between; align-items:baseline; ' +
                 'margin-top:6px; font-variant-numeric:tabular-nums;">' +
                     '<span style="font-size:22px; font-weight:700;">' + esc(r.saldoTexto) + '</span>' +
                     '<span style="font-size:16px; font-weight:700; white-space:nowrap;">' +
-                        r.diasAtrasoReal + ' dias' + marcaDivergencia(r) + '</span>' +
+                        textoDias(r.diasAtrasoReal) + marcaDivergencia(r) + '</span>' +
                 '</div>' +
                 '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; ' +
                 'margin-top:6px; font-size:' + TAMANHO_MIN_CELULAR + '; color:' + TOKENS.tinta2 + ';">' +
                     '<span>Parcela ' + esc(r.parcela) + (nome ? '' : ' · ' + esc(r.razaoSocial)) + '</span>' +
-                    '<span style="white-space:nowrap; font-variant-numeric:tabular-nums;">' +
+                    '<span style="white-space:nowrap; font-variant-numeric:tabular-nums;">Venc. ' +
                         esc(r.vencimentoTexto) + '</span>' +
                 '</div>' +
                 '<div style="margin-top:8px;">' + seloSituacao(s, r, TAMANHO_MIN_CELULAR, cheio) + '</div>' +
-            '</div>';
-        }).join('');
+                '</div></div>';
+        }).join(''));
     }
 
-    // Lista compacta (6 ou mais titulos): 3 linhas por titulo, sem cabecalho
+    // Lista compacta (6 e 7 titulos): 3 linhas por titulo, sem cabecalho
     // de colunas. Com o nome no cabecalho, a 3a linha leva so o selo.
     function montarListaCompacta(registros, nome) {
-        return '<div style="border:1px solid ' + TOKENS.divisor + '; border-radius:6px;">' +
+        return envolverTitulos(registros.map(r => {
+            const s = SITUACOES[r.situacaoKey];
+            const cheio = SELO_CHEIO.includes(r.situacaoKey);
+            return '<div style="display:flex; background:' + TOKENS.papel + '; color:' + s.corTexto + ';">' +
+                barraDoTitulo(s) +
+                '<div style="flex:1; min-width:0; padding:8px 12px; border-bottom:1px solid ' + TOKENS.divisor + ';">' +
+                '<div style="display:flex; justify-content:space-between; align-items:baseline; ' +
+                'font-variant-numeric:tabular-nums;">' +
+                    '<span style="font-size:15px; font-weight:700;">' + esc(r.titulo) + '</span>' +
+                    '<span style="font-size:15px; font-weight:700;">' + esc(r.saldoTexto) + '</span>' +
+                '</div>' +
+                '<div style="display:flex; justify-content:space-between; align-items:baseline; ' +
+                'margin-top:2px; font-size:' + TAMANHO_MIN_CELULAR + '; font-variant-numeric:tabular-nums;">' +
+                    '<span>Parc ' + esc(r.parcela) + ' · Venc. ' + esc(r.vencimentoTexto) + '</span>' +
+                    '<span style="font-size:13px; font-weight:700; white-space:nowrap;">' +
+                        textoDias(r.diasAtrasoReal) + marcaDivergencia(r) + '</span>' +
+                '</div>' +
+                '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; ' +
+                'margin-top:4px;">' +
+                    (nome ? '' : '<span style="font-size:' + TAMANHO_MIN_CELULAR + '; color:' + TOKENS.tinta2 + ';">' +
+                        esc(r.razaoSocial) + '</span>') +
+                    '<span style="white-space:nowrap;">' + seloSituacao(s, r, TAMANHO_MIN_CELULAR, cheio) + '</span>' +
+                '</div>' +
+                '</div></div>';
+        }).join(''));
+    }
+
+    // Uma linha por titulo (8 ou mais, sem teto): colunas Titulo | Venc. | Saldo | Atraso, com o
+    // fundo e a barra da situacao; a razao social desce para uma 2a linha quando ha mais de uma.
+    // SEM filete entre as linhas (decisao do usuario, 11/12/2026: o filete claro parecia um vao
+    // no html2canvas-pro): so a mudanca de cor separa; a margem negativa do bloco nao e usada aqui.
+    // As larguras de Titulo e Atraso crescem se o texto real for maior que o do desenho (46px e
+    // 52px: titulo de 5 digitos, "45 dias"), para nao sobrepor a coluna ao lado.
+    function montarLinhaUnica(registros, nome) {
+        const textoAtraso = (r) => textoDias(r.diasAtrasoReal) + (r.divergenciaDias ? ' *' : '');
+        const maior = (f) => Math.max(0, ...registros.map(r => String(f(r)).length));
+        const larguraTitulo = Math.max(46, 8 * maior(r => r.titulo) + 6);
+        const larguraAtraso = Math.max(52, 7 * maior(textoAtraso) + 3);
+        const cabecalho = 'display:flex; gap:6px; align-items:baseline; padding:6px 10px 6px 16px; ' +
+            'font-size:12px; font-weight:600; color:' + TOKENS.tinta2 + '; background:' + TOKENS.superficie + '; ' +
+            'border-bottom:1px solid ' + TOKENS.divisor + ';';
+        return '<div style="border:1px solid ' + TOKENS.divisor + '; border-radius:6px; overflow:hidden;">' +
+            '<div style="' + cabecalho + '">' +
+                '<span style="width:' + larguraTitulo + 'px;">Título</span>' +
+                '<span style="width:74px;">Venc.</span>' +
+                '<span style="flex:1; text-align:right;">Saldo</span>' +
+                '<span style="width:' + larguraAtraso + 'px; text-align:right;">Atraso</span>' +
+            '</div>' +
             registros.map(r => {
                 const s = SITUACOES[r.situacaoKey];
-                const cheio = SELO_CHEIO.includes(r.situacaoKey);
-                return '<div style="background:' + TOKENS.papel + '; border-left:6px solid ' + s.rail + '; ' +
-                    'border-bottom:1px solid ' + TOKENS.divisor + '; padding:8px 12px; color:' + s.corTexto + ';">' +
-                    '<div style="display:flex; justify-content:space-between; align-items:baseline; ' +
+                return '<div style="display:flex; background:' + s.relatorio.tint + '; color:' + s.corTexto + '; ' +
                     'font-variant-numeric:tabular-nums;">' +
-                        '<span style="font-size:15px; font-weight:700;">' + esc(r.titulo) + '</span>' +
-                        '<span style="font-size:15px; font-weight:700;">' + esc(r.saldoTexto) + '</span>' +
+                    barraDoTitulo(s) +
+                    '<div style="flex:1; min-width:0; padding:6px 10px;">' +
+                    '<div style="display:flex; gap:6px; align-items:baseline; font-size:13px;">' +
+                        '<span style="width:' + larguraTitulo + 'px; font-weight:700;">' + esc(r.titulo) + '</span>' +
+                        '<span style="width:74px; font-size:12px;">' + esc(r.vencimentoTexto) + '</span>' +
+                        '<span style="flex:1; text-align:right; font-weight:700; white-space:nowrap;">' + esc(r.saldoTexto) + '</span>' +
+                        '<span style="width:' + larguraAtraso + 'px; text-align:right; font-weight:700; white-space:nowrap;">' +
+                            textoDias(r.diasAtrasoReal) + marcaDivergencia(r) + '</span>' +
                     '</div>' +
-                    '<div style="display:flex; justify-content:space-between; align-items:baseline; ' +
-                    'margin-top:2px; font-size:' + TAMANHO_MIN_CELULAR + '; font-variant-numeric:tabular-nums;">' +
-                        '<span>Parc ' + esc(r.parcela) + ' · Venc. ' + esc(r.vencimentoTexto) + '</span>' +
-                        '<span style="font-size:13px; font-weight:700; white-space:nowrap;">' +
-                            r.diasAtrasoReal + ' dias' + marcaDivergencia(r) + '</span>' +
-                    '</div>' +
-                    '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; ' +
-                    'margin-top:4px;">' +
-                        (nome ? '' : '<span style="font-size:' + TAMANHO_MIN_CELULAR + '; color:' + TOKENS.tinta2 + ';">' +
-                            esc(r.razaoSocial) + '</span>') +
-                        '<span style="white-space:nowrap;">' + seloSituacao(s, r, TAMANHO_MIN_CELULAR, cheio) + '</span>' +
-                    '</div>' +
-                '</div>';
+                    (!nome && r.razaoSocial
+                        ? '<div style="font-size:' + TAMANHO_MIN_CELULAR + '; color:' + TOKENS.tinta2 + '; margin-top:2px;">' +
+                            esc(r.razaoSocial) + '</div>'
+                        : '') +
+                    '</div></div>';
             }).join('') + '</div>';
+    }
+
+    // Legenda do modo uma linha, em lista abaixo dos titulos: amostra (fundo + barra) + texto
+    // neutro, na ordem em que a situacao aparece, sem repetir o mesmo texto e sem contador.
+    function montarLegendaEmLista(registros) {
+        const vistos = new Set();
+        const itens = [];
+        registros.forEach(r => {
+            const s = SITUACOES[r.situacaoKey];
+            const texto = rotuloLegendaDocumento(s);
+            if (vistos.has(texto)) return;
+            vistos.add(texto);
+            itens.push('<div style="display:flex; align-items:center; gap:10px; font-size:' + TAMANHO_MIN_CELULAR +
+                '; line-height:1.3; color:' + TOKENS.tinta + ';">' +
+                '<span style="width:24px; height:14px; flex-shrink:0; box-sizing:border-box; background:' + s.relatorio.tint +
+                '; border:1px solid ' + TOKENS.divisor + '; border-left:4px solid ' + s.relatorio.rail + '; border-radius:2px;"></span>' +
+                '<span>' + esc(texto) + '</span></div>');
+        });
+        return '<div style="display:flex; flex-direction:column; gap:6px; margin-top:10px; padding-top:8px; ' +
+            'border-top:1px solid ' + TOKENS.divisor + ';">' + itens.join('') + '</div>';
     }
 
     function montarRelatorioCelular(dados, hoje) {
         const { fluxo, divergentes, registros } = dados;
         const nome = nomeDoCabecalho(registros);
 
-        const dataHora = new Date().toLocaleString('pt-BR', {
-            day: '2-digit', month: '2-digit', year: 'numeric',
-            hour: '2-digit', minute: '2-digit'
-        });
+        // Cabecalho (v1.165.0): com uma razao social, so o nome dela; com duas ou mais, nenhum.
+        const cabecalho = nome
+            ? '<div style="border-bottom:2px solid ' + TOKENS.cabecalho + '; padding-bottom:8px; ' +
+              'font-size:16px; font-weight:700; letter-spacing:-0.1px;">' + esc(nome) + '</div>'
+            : '';
+
+        const titulos = registros.length <= LIMITE_CARDS ? montarCards(registros, nome)
+            : registros.length <= LIMITE_LISTA_COMPACTA ? montarListaCompacta(registros, nome)
+            : montarLinhaUnica(registros, nome) + montarLegendaEmLista(registros);
 
         return '<div style="width:' + LARGURA_RELATORIO_CELULAR_PX + 'px; ' + FONTE_RELATORIO + ' background:' + TOKENS.papel + '; ' +
             'padding:18px; box-sizing:border-box; color:' + TOKENS.tinta + ';">' +
 
-            '<div style="display:flex; justify-content:space-between; align-items:flex-end; ' +
-            'border-bottom:2px solid ' + TOKENS.cabecalho + '; padding-bottom:10px;">' +
-                '<div>' +
-                    '<div style="font-size:18px; font-weight:700; letter-spacing:-0.2px;">Relatório</div>' +
-                    (nome ? '<div style="font-size:14px; font-weight:700; margin-top:3px;">' + esc(nome) + '</div>' : '') +
-                    '<div style="font-size:' + TAMANHO_MIN_CELULAR + '; color:' + TOKENS.tinta2 + '; margin-top:2px;">' +
-                        'Títulos vencidos em aberto</div>' +
-                '</div>' +
-                '<div style="font-size:' + TAMANHO_MIN_CELULAR + '; color:' + TOKENS.tinta2 + '; text-align:right;">' +
-                    '<strong style="color:' + TOKENS.tinta + '; font-variant-numeric:tabular-nums;">' +
-                    dataHora + '</strong></div>' +
-            '</div>' +
+            cabecalho +
 
             // Totalizador no topo (prioridade de leitura), mesmo cartao do Desktop.
             montarTotalizador(registros, TAMANHO_MIN_CELULAR) +
-            '<div style="margin-top:12px;">' +
-                (registros.length <= LIMITE_CARDS ? montarCards(registros, nome) : montarListaCompacta(registros, nome)) +
-            '</div>' +
+            '<div style="margin-top:12px;">' + titulos + '</div>' +
 
-            // Sem legenda no Celular: cada selo ja traz o nome da situacao.
+            // Legenda so no modo uma linha (la nao ha selo); nos demais cada selo ja traz o nome.
             montarAvisos(registros, fluxo, hoje, TAMANHO_MIN_CELULAR) +
             montarRodape(divergentes, TAMANHO_MIN_CELULAR) +
 
@@ -1313,7 +1405,7 @@
             '</div>' +
 
             // TABELA
-            '<table style="width:100%; border-collapse:collapse; font-size:13px;">' +
+            '<table style="width:100%; border-collapse:separate; border-spacing:0; font-size:13px;">' +
                 '<thead><tr style="background:' + TOKENS.cabecalho + ';">' +
                     '<th style="' + th + ' text-align:left;">Título</th>' +
                     '<th style="' + th + ' text-align:center;">Parcela</th>' +
