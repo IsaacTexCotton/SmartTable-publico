@@ -28,6 +28,8 @@
   const TAMANHO_IMPRESSAO = 60; // pontos de código do texto normalizado
   const TAMANHO_HASH = 12; // caracteres hexadecimais da impressão
   const TAMANHO_MAXIMO_NOME = 120;
+  // Código do grupo do cliente no endereço da página dele (`/crm/clientes/grupo/<código>?cnpj=...`). Só letras, dígitos, `_` e `-`.
+  const RE_GRUPO = /^[A-Za-z0-9_-]{1,40}$/;
   const LETRAS_DE_LOTE = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
   /* ---------------------------------------------------------------------
@@ -197,6 +199,23 @@
     return d.length === 14 ? d : '';
   }
 
+  /**
+   * Código do grupo do cliente, lido do endereço da página dele (`/crm/clientes/grupo/<código>?cnpj=...`). É o código interno
+   * que o CRM usa para abrir a página do cliente; vai junto da captura do contato para a importação poder abrir a página
+   * mesmo depois de o cliente sair da lista (v1.164.0). Não é CNPJ nem nome.
+   *
+   * @param {string} href Endereço completo da página.
+   * @returns {string} '' se o endereço não for o da página de um cliente.
+   */
+  function grupoDaUrl(href) {
+    try {
+      const m = /^\/crm\/clientes\/grupo\/([^/]+)\/?$/.exec(new URL(href).pathname);
+      return m && RE_GRUPO.test(m[1]) ? m[1] : '';
+    } catch (erro) {
+      return '';
+    }
+  }
+
   /* ---------------------------------------------------------------------
    * 3. DATAS
    * --------------------------------------------------------------------- */
@@ -253,7 +272,8 @@
   /**
    * Confere um registro de captura lido do armazenamento. Devolve o registro
    * limpo ou null. Campos: ts (ms), c (CNPJ, 14 dígitos), tel (dígitos do link),
-   * imp (impressão, opcional), rs/nf/nc (razão social, fantasia, contato).
+   * imp (impressão, opcional), g (código do grupo na página do cliente, opcional), rs/nf/nc (razão social, fantasia,
+   * contato).
    *
    * @param {*} bruto
    * @returns {object|null}
@@ -266,6 +286,7 @@
     if (typeof bruto.tel !== 'string' || !/^\d{1,20}$/.test(bruto.tel)) return null;
     const captura = { ts: bruto.ts, c, tel: bruto.tel };
     if (typeof bruto.imp === 'string' && /^[0-9a-f]{12}$/.test(bruto.imp)) captura.imp = bruto.imp;
+    if (typeof bruto.g === 'string' && RE_GRUPO.test(bruto.g)) captura.g = bruto.g;
     for (const campo of ['rs', 'nf', 'nc']) {
       const valor = texto120(bruto[campo]);
       if (valor) captura[campo] = valor;
@@ -342,6 +363,8 @@
         apelidoPorCliente.set(captura.c, apelido);
         tabela.clientes[apelido] = { cnpj: captura.c };
       }
+      // Código do grupo (só na tabela do navegador, nunca no arquivo exportado): o primeiro que aparecer para o cliente.
+      if (captura.g && !tabela.clientes[apelidoPorCliente.get(captura.c)].grupo) tabela.clientes[apelidoPorCliente.get(captura.c)].grupo = captura.g;
       const linha = {
         apelido: apelidoPorCliente.get(captura.c),
         celular: captura.tel,
@@ -413,6 +436,7 @@
     lerLinkWhatsApp,
     telefoneServeParaColeta,
     chaveDoCnpj,
+    grupoDaUrl,
     dataIsoLocal,
     dataHoraIsoComFuso,
     proximoLote,

@@ -55,7 +55,7 @@
   };
 
   const ESTADOS_FINAIS = ['gravado', 'ja_no_crm', 'simulado', 'incerto', 'falhou'];
-  const ROTULO_RESULTADO = { REGISTRO: 'Retornou', CAIXA_POSTAL: 'Sem retorno' };
+  const ROTULO_RESULTADO = { REGISTRO: 'Retornou' };
   const MOTIVOS_FALHA = Object.freeze({
     pagina_nao_abriu: 'A página do cliente não abriu',
     url_invalida: 'Endereço do cliente fora do CRM',
@@ -256,7 +256,10 @@
     const modo = opcoes.modo === 'real' ? 'real' : 'ensaio';
     const existente = lerFila();
     if (existente && !existente.encerrada) return { ok: false, motivo: 'Já existe uma importação rodando nesta aba.' };
-    const itens = analise.itens.filter((i) => i.acao === 'registrar');
+    // Quem está na lista do CRM vai primeiro; os abertos pelo endereço guardado (clientes que quitaram) vão por último. Se a página de
+    // um cliente quitado não abrir, as falhas seguidas só param o que sobrou deles, nunca quem está na lista.
+    const aRegistrar = analise.itens.filter((i) => i.acao === 'registrar');
+    const itens = [...aRegistrar.filter((i) => i.endereco !== 'guardado'), ...aRegistrar.filter((i) => i.endereco === 'guardado')];
     if (itens.length === 0) return { ok: false, motivo: 'Nenhum cliente para registrar.' };
     const agora = opcoes.agora || new Date();
     const id = `${agora.getTime()}-${Math.floor(Math.random() * 1e6)}`;
@@ -282,7 +285,7 @@
       contagens: analise.contagens,
       naoRegistrados: analise.itens.filter((i) => i.acao !== 'registrar').map((i) => ({ apelido: i.apelido, acao: i.acao, motivo: i.motivo })),
       itens: itens.map((i) => ({
-        apelido: i.apelido, cnpj: i.cnpj, url: i.url, resultado: i.resultado, texto: i.texto, estado: 'pendente', tentativas: 0,
+        apelido: i.apelido, cnpj: i.cnpj, url: i.url, endereco: i.endereco || '', resultado: i.resultado, texto: i.texto, estado: 'pendente', tentativas: 0,
       })),
     };
     if (!gravarFila(fila)) {
@@ -735,10 +738,21 @@
       linha(area, `Tabela de apelidos recuperada do arquivo de contatados: ${r.resolvidos} identificados` +
         (r.naoResolvidos ? `, ${r.naoResolvidos} não (ficam sem registro)` : '') + ` (${r.pelaCaptura} pela captura, ${r.peloDiario} pelo Diário).`, CORES.aviso);
     }
-    linha(area, `A registrar: ${c.registrar} (${c.retornou} com retorno, ${c.sem_retorno} sem retorno).`);
+    linha(area, `A registrar: ${c.registrar} (só os que responderam).`);
+    if (c.sem_retorno) linha(area, `Sem retorno, não vão ao CRM: ${c.sem_retorno}.`);
     if (c.ja_registrado) linha(area, `Já registrados antes: ${c.ja_registrado} (não serão gravados de novo).`, CORES.aviso);
     if (c.adiado) linha(area, `Ficam para a próxima execução (limite de ${nucleo().LIMITE_REGISTROS_PADRAO}): ${c.adiado}.`, CORES.aviso);
-    if (c.nao_registrar) linha(area, `Não serão registrados: ${c.nao_registrar}.`, CORES.aviso);
+    if (c.endereco_guardado) {
+      linha(area, `Fora da lista do CRM (quitaram?), abertos pelo endereço guardado na captura do contato: ${c.endereco_guardado}. ` +
+        'Rode o ensaio antes de gravar: ele confere se a página de cada um abre e tem o formulário.', CORES.aviso);
+    }
+    if (c.fora_da_lista) {
+      const apelidos = analise.itens.filter((i) => i.motivo === 'fora_da_lista').map((i) => i.apelido);
+      linha(area, `Saíram da lista do CRM (quitaram?) e este lote não tem o endereço deles guardado, não serão registrados: ${c.fora_da_lista}. ` +
+        `Registre à mão se precisar: ${apelidos.slice(0, 12).join(', ')}${apelidos.length > 12 ? ' e outros' : ''}.`, CORES.aviso);
+    }
+    const outrosNaoRegistrados = c.nao_registrar - c.sem_retorno - c.fora_da_lista;
+    if (outrosNaoRegistrados > 0) linha(area, `Não serão registrados: ${outrosNaoRegistrados}.`, CORES.aviso);
 
     const caixa = el('div', {}, {
       maxHeight: '240px', overflowY: 'auto', border: `1px solid ${CORES.borda}`, borderRadius: '6px', padding: '6px 8px',
@@ -748,7 +762,7 @@
       const bloco = el('div', {}, { borderBottom: `1px solid #eaecf0`, paddingBottom: '4px' });
       const nome = item.nome || item.apelido;
       if (item.acao === 'registrar') {
-        bloco.appendChild(el('div', { textContent: `${nome} — ${ROTULO_RESULTADO[item.resultado]}` }, { fontWeight: '600', color: CORES.tinta }));
+        bloco.appendChild(el('div', { textContent: `${nome} — ${ROTULO_RESULTADO[item.resultado]}${item.endereco === 'guardado' ? ' (fora da lista, endereço guardado)' : ''}` }, { fontWeight: '600', color: CORES.tinta }));
         bloco.appendChild(el('div', { textContent: item.texto }, { whiteSpace: 'pre-wrap', wordBreak: 'break-word' }));
       } else {
         bloco.appendChild(el('div', { textContent: `${nome} — não registrado` }, { fontWeight: '600', color: CORES.aviso }));
@@ -816,7 +830,7 @@
     Object.keys(contagem).forEach((rotulo) => linha(corpo, `${rotulo}: ${contagem[rotulo]}`,
       rotulo === 'Falharam' || rotulo === 'Gravação não confirmada' ? CORES.perigo : undefined));
     const problemas = fila.itens.filter((i) => i.estado === 'falhou' || i.estado === 'incerto');
-    problemas.forEach((i) => linha(corpo, `• ${i.apelido}: ${i.estado === 'incerto' ? 'confira a aba Contatos do cliente' : (MOTIVOS_FALHA[i.motivo] || i.motivo || 'falhou')}`, CORES.perigo));
+    problemas.forEach((i) => linha(corpo, `• ${i.apelido}: ${i.estado === 'incerto' ? 'confira a aba Contatos do cliente' : (MOTIVOS_FALHA[i.motivo] || i.motivo || 'falhou')}${i.endereco === 'guardado' ? ' (cliente fora da lista, aberto pelo endereço guardado na captura)' : ''}`, CORES.perigo));
     if (fila.naoRegistrados.length) {
       linha(corpo, `Não registrados pelo plano (${fila.naoRegistrados.length}):`, CORES.aviso);
       const caixa = el('div', {}, { maxHeight: '160px', overflowY: 'auto', fontSize: '12px', border: `1px solid ${CORES.borda}`, borderRadius: '6px', padding: '6px 8px' });

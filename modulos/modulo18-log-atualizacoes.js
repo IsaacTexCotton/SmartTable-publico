@@ -27,6 +27,24 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.164.0', data: '11/12/2026',
+      mudancas: [
+        'Importar retornos: cliente que quitou e saiu da lista do CRM antes da importação agora pode ser registrado. Na hora do contato, o SmartTable passa a guardar (só neste navegador) o código da página do cliente, e a importação abre a página por esse código quando o cliente não está mais na lista. A prévia avisa quantos serão abertos assim (rode o ensaio antes) e, para os que não têm o código guardado, mostra um bloco com os apelidos para você registrar à mão.',
+      ],
+    },
+    {
+      versao: '1.163.0', data: '11/12/2026',
+      mudancas: [
+        'Importar retornos: o texto gravado no CRM não começa mais com "Retorno WhatsApp:"; começa com o dia do contato em dia/mês, por exemplo "10/12: Disse que paga na sexta." (o dia do lote; o CRM carimba a data de hoje). Lote sem a data do contato na tabela de apelidos é bloqueado.',
+      ],
+    },
+    {
+      versao: '1.162.0', data: '11/12/2026',
+      mudancas: [
+        'Importar retornos: quem não respondeu no WhatsApp ("sem retorno") deixou de ser registrado no CRM. Só quem respondeu é gravado. A prévia mostra "Sem retorno, não vão ao CRM: N" e o motivo de cada um.',
+      ],
+    },
+    {
       versao: '1.161.0', data: '10/12/2026',
       mudancas: [
         'Exportar contatados: o painel ganhou a escolha "Hoje" ou "Último dia útil" (na segunda-feira, a sexta; considera os feriados do aviso de cobrança). Com o último dia útil marcado, o painel mostra o dia e as contagens dele e "Gerar arquivo" baixa o lote desse dia, para o coletor ler na manhã seguinte. O painel abre sempre em "Hoje".',

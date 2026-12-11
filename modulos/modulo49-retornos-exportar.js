@@ -139,6 +139,8 @@
       const registro = Object.assign({ ts: agora.getTime(), c: chave, tel: link.telefone }, cadastroDoCliente(chave));
       const imp = n.impressaoDoTexto(link.texto);
       if (imp) registro.imp = imp;
+      const grupo = n.grupoDaUrl(location.href);
+      if (grupo) registro.g = grupo;
       const dia = chaveDia(agora);
       const guardadas = lerCapturasDoDia(dia);
       guardadas.push(registro);

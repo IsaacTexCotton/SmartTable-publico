@@ -35,11 +35,11 @@
   const LIMITE_CRM = 250;
   const LIMITE_REGISTROS_PADRAO = 250;
   const TAMANHO_MAXIMO_ARQUIVO = 5000000;
-  const PREFIXO_RETORNO = 'Retorno WhatsApp: ';
-  const TEXTO_SEM_RETORNO = 'Retorno WhatsApp: sem resposta.';
+  // O texto gravado começa com o dia do contato (dia do lote) em dia/mês: "10/12: <resumo>" (v1.163.0).
   const RESULTADO_RETORNOU = 'REGISTRO';
-  const RESULTADO_SEM_RETORNO = 'CAIXA_POSTAL';
   const RE_LOTE = /^[A-Za-z0-9_]{1,20}$/;
+  // Mesmo formato do código do grupo do Módulo 48 (endereço da página do cliente).
+  const RE_GRUPO = /^[A-Za-z0-9_-]{1,40}$/;
   const RE_SUFIXO_APELIDO = /^[A-Za-z0-9]{1,12}$/;
   const RE_DATA = /^(\d{4})-(\d{2})-(\d{2})$/;
   const RE_DATA_HORA = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
@@ -198,25 +198,43 @@
   /* ---------------------------------------------------------------------
    * 2. TEXTO E PLANO
    * --------------------------------------------------------------------- */
-  /** Resultado do CRM para o status: 'REGISTRO' (Retornou) ou 'CAIXA_POSTAL' (Sem retorno); '' se não grava. */
+  /** Resultado do CRM para o status: 'REGISTRO' (Retornou); '' se não grava (inclusive `sem_retorno`, que não vai ao CRM). */
   function resultadoDoStatus(status) {
     if (status === 'com_retorno') return RESULTADO_RETORNOU;
-    if (status === 'sem_retorno') return RESULTADO_SEM_RETORNO;
     return '';
   }
 
   /**
-   * Texto que vai para o campo de observação. Retorno: prefixo + resumo da IA com os brancos reduzidos a um
-   * espaço (uma linha só no CRM); sem retorno: frase fixa. Nunca corta: o tamanho é conferido no plano.
+   * Início do texto do CRM: o dia do contato em dia/mês e dois-pontos ("10/12: "). O CRM carimba a data de HOJE e não aceita
+   * data retroativa, então o dia real do contato (o do lote) vai no texto.
+   *
+   * @param {*} dataIso `AAAA-MM-DD` (campo `data` da tabela do lote).
+   * @returns {string} '' se a data não for um dia real do calendário.
+   */
+  function prefixoDoRetorno(dataIso) {
+    const partes = RE_DATA.exec(typeof dataIso === 'string' ? dataIso : '');
+    if (!partes) return '';
+    const [ano, mes, dia] = [Number(partes[1]), Number(partes[2]), Number(partes[3])];
+    const d = new Date(Date.UTC(ano, mes - 1, dia));
+    if (d.getUTCFullYear() !== ano || d.getUTCMonth() !== mes - 1 || d.getUTCDate() !== dia) return '';
+    return `${partes[3]}/${partes[2]}: `;
+  }
+
+  /**
+   * Texto que vai para o campo de observação. Só `com_retorno` grava: dia do contato + resumo da IA com os brancos
+   * reduzidos a um espaço (uma linha só no CRM). Quem não respondeu (`sem_retorno`) não vai ao CRM. Nunca corta: o
+   * tamanho é conferido no plano.
    *
    * @param {string} status
    * @param {string} [resumo]
-   * @returns {string} '' se o status não grava.
+   * @param {string} [dataIso] Dia do contato (`AAAA-MM-DD`). Sem uma data válida não há texto (nada é gravado sem o dia).
+   * @returns {string} '' se o status não grava ou a data é inválida.
    */
-  function textoDoRegistro(status, resumo) {
-    if (status === 'sem_retorno') return TEXTO_SEM_RETORNO;
-    if (status === 'com_retorno') return PREFIXO_RETORNO + String(resumo == null ? '' : resumo).replace(/\s+/g, ' ').trim();
-    return '';
+  function textoDoRegistro(status, resumo, dataIso) {
+    if (status !== 'com_retorno') return '';
+    const prefixo = prefixoDoRetorno(dataIso);
+    if (!prefixo) return '';
+    return prefixo + String(resumo == null ? '' : resumo).replace(/\s+/g, ' ').trim();
   }
 
   const MOTIVOS = Object.freeze({
@@ -226,10 +244,11 @@
     cliente_nao_identificado: 'Cliente não identificado na tabela de apelidos',
     texto_longo: 'Texto maior que o limite do campo do CRM',
     sem_resumo: 'Sem resumo da IA',
+    sem_retorno: 'Sem resposta do cliente: não é registrado no CRM',
     ja_gravado: 'Já gravado por uma execução anterior',
     incerto: 'Gravação anterior sem confirmação: confira a aba Contatos',
     adiado: 'Fica para a próxima execução (limite de registros)',
-    fora_da_lista: 'Cliente não está mais na lista do CRM (quitou?): registre à mão se precisar',
+    fora_da_lista: 'Cliente não está mais na lista do CRM (quitou?) e o lote não tem o endereço dele guardado: registre à mão se precisar',
   });
 
   /**
@@ -258,6 +277,9 @@
     if (!ehObjeto(tabelaLote) || tabelaLote.lote !== lote || !ehObjeto(tabelaLote.clientes)) {
       return falha(['Este navegador não tem a tabela de apelidos deste lote. Recupere-a com o arquivo contatados_hoje do lote.']);
     }
+    if (!prefixoDoRetorno(tabelaLote.data)) {
+      return falha(['A tabela de apelidos deste lote não tem a data do contato (campo data): o texto do CRM começa com ela. Gere o arquivo de contatados de novo ou recupere a tabela com o contatados_hoje do lote.']);
+    }
     const apelidosDaTabela = Object.keys(tabelaLote.clientes);
     const status = validarStatus(statusArquivo, lote, apelidosDaTabela);
     const problemas = [...status.problemas];
@@ -270,11 +292,12 @@
     const itens = apelidosDaTabela.map((apelido) => {
       const st = status.porApelido[apelido];
       const cnpj = tabelaLote.clientes[apelido] && tabelaLote.clientes[apelido].cnpj;
-      const item = { apelido, status: st, cnpj: typeof cnpj === 'string' ? cnpj : '', acao: 'nao_registrar', motivo: '', resultado: '', texto: '' };
+      const grupo = tabelaLote.clientes[apelido] && tabelaLote.clientes[apelido].grupo;
+      const item = { apelido, status: st, cnpj: typeof cnpj === 'string' ? cnpj : '', grupo: typeof grupo === 'string' && RE_GRUPO.test(grupo) ? grupo : '', acao: 'nao_registrar', motivo: '', resultado: '', texto: '' };
       const resultado = resultadoDoStatus(st);
       if (!resultado) { item.motivo = st; return item; }
       if (!/^\d{14}$/.test(item.cnpj)) { item.motivo = 'cliente_nao_identificado'; return item; }
-      const texto = textoDoRegistro(st, resumos.textos[apelido]);
+      const texto = textoDoRegistro(st, resumos.textos[apelido], tabelaLote.data);
       if (texto.length > limiteCrm) {
         item.motivo = 'texto_longo';
         item.tamanho = texto.length;
@@ -294,20 +317,23 @@
   }
 
   function contar(itens) {
-    const c = { total: itens.length, registrar: 0, nao_registrar: 0, ja_registrado: 0, adiado: 0, retornou: 0, sem_retorno: 0 };
+    const c = { total: itens.length, registrar: 0, nao_registrar: 0, ja_registrado: 0, adiado: 0, retornou: 0, sem_retorno: 0, fora_da_lista: 0, endereco_guardado: 0 };
     itens.forEach((item) => {
       c[item.acao] += 1;
-      if (item.acao === 'registrar') {
-        if (item.resultado === RESULTADO_RETORNOU) c.retornou += 1; else c.sem_retorno += 1;
-      }
+      if (item.acao === 'registrar') c.retornou += 1;
+      if (item.status === 'sem_retorno') c.sem_retorno += 1;
+      if (item.motivo === 'fora_da_lista') c.fora_da_lista += 1;
+      if (item.endereco === 'guardado' && (item.acao === 'registrar' || item.acao === 'adiado')) c.endereco_guardado += 1;
     });
     return c;
   }
 
   /**
    * Junta ao plano o nome para mostrar na prévia e o endereço da página de cada cliente, lidos da lista do CRM
-   * (`window.CLIENTES`, que só existe na lista e só tem quem deve). Cliente a gravar que não está na lista, ou
-   * sem como montar o endereço, deixa de ser gravado (`fora_da_lista`). Não muda o plano recebido.
+   * (`window.CLIENTES`, que só existe na lista e só tem quem deve). Cliente que saiu da lista (quitou) ou que está nela
+   * sem o código do grupo usa o código GUARDADO na captura do contato (`item.grupo`, v1.164.0): `item.endereco` vira
+   * 'guardado' (a lista, quando tem o cliente, sempre manda: 'lista'; item sem CNPJ válido já saiu do plano). Cliente a gravar sem endereço por nenhum dos dois
+   * caminhos deixa de ser gravado (`fora_da_lista`). Não muda o plano recebido.
    *
    * @param {object[]} itens Itens do plano.
    * @param {object[]} lista Cada item com `cnpj`, `controleCliente`, `razaoSocial`, `nomeFantasia`.
@@ -329,6 +355,12 @@
         if (controle !== undefined && controle !== null && controle !== '' && typeof montarUrl === 'function') {
           try { item.url = String(montarUrl(controle, registro.cnpj) || ''); } catch (erro) { item.url = ''; }
         }
+      }
+      if (item.url) {
+        item.endereco = 'lista';
+      } else if (item.grupo && typeof montarUrl === 'function' && (item.acao === 'registrar' || item.acao === 'adiado')) {
+        try { item.url = String(montarUrl(item.grupo, item.cnpj) || ''); } catch (erro) { item.url = ''; }
+        if (item.url) item.endereco = 'guardado';
       }
       if (item.acao === 'registrar' && !item.url) {
         item.acao = 'nao_registrar';
@@ -417,12 +449,16 @@
 
     const porApelido = new Map();
     lido.linhas.forEach((linha) => {
-      if (!porApelido.has(linha.apelido)) porApelido.set(linha.apelido, { cnpjs: new Set(), fontes: new Set(), falhas: new Set() });
+      if (!porApelido.has(linha.apelido)) porApelido.set(linha.apelido, { cnpjs: new Set(), fontes: new Set(), falhas: new Set(), grupos: new Set() });
       const alvo = porApelido.get(linha.apelido);
-      const daCaptura = new Set(capturas
-        .filter((c) => c.tel === linha.tel && Math.floor(c.ts / 1000) === linha.segundo)
-        .map((c) => chaveDoCnpj(c.c)).filter(Boolean));
-      if (daCaptura.size === 1) { alvo.cnpjs.add([...daCaptura][0]); alvo.fontes.add('captura'); return; }
+      const casadas = capturas.filter((c) => c.tel === linha.tel && Math.floor(c.ts / 1000) === linha.segundo);
+      const daCaptura = new Set(casadas.map((c) => chaveDoCnpj(c.c)).filter(Boolean));
+      if (daCaptura.size === 1) {
+        alvo.cnpjs.add([...daCaptura][0]);
+        alvo.fontes.add('captura');
+        casadas.forEach((c) => { if (typeof c.g === 'string' && RE_GRUPO.test(c.g)) alvo.grupos.add(c.g); });
+        return;
+      }
       if (daCaptura.size > 1) { alvo.falhas.add('varios_clientes'); return; }
       const doDiario = new Set(eventos
         .filter((e) => e.d === linha.dia && Math.abs(e.h - linha.minuto) <= 1)
@@ -437,7 +473,7 @@
     porApelido.forEach((alvo, apelido) => {
       if (alvo.falhas.size === 0 && alvo.cnpjs.size === 1) {
         const cnpj = [...alvo.cnpjs][0];
-        clientes[apelido] = { cnpj };
+        clientes[apelido] = alvo.grupos.size === 1 ? { cnpj, grupo: [...alvo.grupos][0] } : { cnpj };
         if (!cnpjParaApelidos.has(cnpj)) cnpjParaApelidos.set(cnpj, []);
         cnpjParaApelidos.get(cnpj).push(apelido);
       } else {
@@ -493,10 +529,8 @@
     STATUS_COLETA,
     LIMITE_CRM,
     LIMITE_REGISTROS_PADRAO,
-    PREFIXO_RETORNO,
-    TEXTO_SEM_RETORNO,
+    prefixoDoRetorno,
     RESULTADO_RETORNOU,
-    RESULTADO_SEM_RETORNO,
     lerJson,
     validarStatus,
     validarResumos,
