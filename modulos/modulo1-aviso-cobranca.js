@@ -1279,12 +1279,19 @@
     // fundo e a barra da situacao; a razao social desce para uma 2a linha quando ha mais de uma.
     // SEM filete entre as linhas (decisao do usuario, 11/12/2026: o filete claro parecia um vao
     // no html2canvas-pro): so a mudanca de cor separa; a margem negativa do bloco nao e usada aqui.
+    // Parcela (v1.167.0, AUTORIZADO pelo usuario em 14/12/2026, proposta A com ajuste dele): vai na
+    // propria coluna Titulo, no formato "80007 / 3" (parcela mais leve, sem coluna nem cabecalho novo).
+    // Sem parcela no registro, so o numero do titulo.
     // As larguras de Titulo e Atraso crescem se o texto real for maior que o do desenho (46px e
-    // 52px: titulo de 5 digitos, "45 dias"), para nao sobrepor a coluna ao lado.
+    // 52px: titulo de 5 digitos sem parcela, "45 dias"), para nao sobrepor a coluna ao lado.
     function montarLinhaUnica(registros, nome) {
         const textoAtraso = (r) => textoDias(r.diasAtrasoReal) + (r.divergenciaDias ? ' *' : '');
         const maior = (f) => Math.max(0, ...registros.map(r => String(f(r)).length));
-        const larguraTitulo = Math.max(46, 8 * maior(r => r.titulo) + 6);
+        const larguraDoTitulo = (r) => 8 * String(r.titulo).length +
+            (r.parcela ? 4 + 13 + 7 * String(r.parcela).length : 0) + 6;
+        const larguraTitulo = Math.max(46, ...registros.map(larguraDoTitulo));
+        // o numero do titulo ocupa sempre a mesma largura: assim a barra "/ parcela" alinha entre as linhas
+        const larguraNumero = 8 * maior(r => r.titulo) + 4;
         const larguraAtraso = Math.max(52, 7 * maior(textoAtraso) + 3);
         const cabecalho = 'display:flex; gap:6px; align-items:baseline; padding:6px 10px 6px 16px; ' +
             'font-size:12px; font-weight:600; color:' + TOKENS.tinta2 + '; background:' + TOKENS.superficie + '; ' +
@@ -1303,7 +1310,9 @@
                     barraDoTitulo(s) +
                     '<div style="flex:1; min-width:0; padding:6px 10px;">' +
                     '<div style="display:flex; gap:6px; align-items:baseline; font-size:13px;">' +
-                        '<span style="width:' + larguraTitulo + 'px; font-weight:700;">' + esc(r.titulo) + '</span>' +
+                        '<span style="width:' + larguraTitulo + 'px; font-weight:700; white-space:nowrap;">' +
+                            '<span style="display:inline-block; width:' + larguraNumero + 'px;">' + esc(r.titulo) + '</span>' +
+                            (r.parcela ? '<span style="font-weight:400; font-size:12px;"> / ' + esc(r.parcela) + '</span>' : '') + '</span>' +
                         '<span style="width:74px; font-size:12px;">' + esc(r.vencimentoTexto) + '</span>' +
                         '<span style="flex:1; text-align:right; font-weight:700; white-space:nowrap;">' + esc(r.saldoTexto) + '</span>' +
                         '<span style="width:' + larguraAtraso + 'px; text-align:right; font-weight:700; white-space:nowrap;">' +
