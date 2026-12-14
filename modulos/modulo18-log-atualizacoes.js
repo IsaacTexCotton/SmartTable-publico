@@ -27,6 +27,12 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.166.1', data: '14/12/2026',
+      mudancas: [
+        'Importar retornos (ajustes da revisão): a prévia agora avisa que o ensaio só prova que a página do cliente que saiu da lista abre e tem o formulário, não que é a do cliente certo, e recomenda gravar de 1 a 3 desses primeiro e conferir a aba Contatos. O número de "abertos pelo endereço guardado" conta só os que serão abertos agora. Quando o código do cliente existe mas o endereço não pôde ser montado, a mensagem diz isso (antes dizia que o lote não tinha o endereço). Lote sem a data do contato só é bloqueado se alguém for registrado, e a tabela do navegador sem essa data é trocada pela recuperada do arquivo de contatados.',
+      ],
+    },
+    {
       versao: '1.166.0', data: '11/12/2026',
       mudancas: [
         'Relatório (Alt+R) no formato Celular: o modelo de uma linha por título (título, vencimento, saldo e atraso, com a legenda embaixo) agora só é usado com mais de 10 títulos vencidos, ou seja, a partir de 11. De 6 a 10 títulos o relatório sai em lista compacta; até 5, em cards.',

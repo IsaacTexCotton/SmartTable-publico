@@ -207,7 +207,7 @@
     let tabelaFonte = 'navegador';
     let recuperacao = null;
     let tabelaLote = window.__retornosExportar?.lerTabela?.()?.lotes?.[lote] || null;
-    if (!tabelaLote && porTipo.contatados.length === 1) {
+    if ((!tabelaLote || !tabelaLote.data) && porTipo.contatados.length === 1) {
       const contatados = porTipo.contatados[0];
       if (contatados.lote !== lote) return { ok: false, problemas: ['O arquivo de contatados é de outro lote.'] };
       const rec = n.recuperarTabela({ arquivo: contatados, capturas: capturasDoDia(contatados), eventosDiario: eventosDeContato() });
@@ -744,7 +744,8 @@
     if (c.adiado) linha(area, `Ficam para a próxima execução (limite de ${nucleo().LIMITE_REGISTROS_PADRAO}): ${c.adiado}.`, CORES.aviso);
     if (c.endereco_guardado) {
       linha(area, `Fora da lista do CRM (quitaram?), abertos pelo endereço guardado na captura do contato: ${c.endereco_guardado}. ` +
-        'Rode o ensaio antes de gravar: ele confere se a página de cada um abre e tem o formulário.', CORES.aviso);
+        'O ensaio só mostra que a página abre e tem o formulário: não prova que ela é a do cliente certo. ' +
+        'Grave 1 a 3 desses primeiro e confira a aba Contatos de cada um.', CORES.aviso);
     }
     if (c.fora_da_lista) {
       const apelidos = analise.itens.filter((i) => i.motivo === 'fora_da_lista').map((i) => i.apelido);

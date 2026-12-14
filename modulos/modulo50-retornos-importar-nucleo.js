@@ -249,6 +249,7 @@
     incerto: 'Gravação anterior sem confirmação: confira a aba Contatos',
     adiado: 'Fica para a próxima execução (limite de registros)',
     fora_da_lista: 'Cliente não está mais na lista do CRM (quitou?) e o lote não tem o endereço dele guardado: registre à mão se precisar',
+    endereco_indisponivel: 'O lote tem o código do cliente, mas o endereço dele não pôde ser montado (o utilitário de endereço do SmartTable não respondeu): registre à mão se precisar',
   });
 
   /**
@@ -277,15 +278,16 @@
     if (!ehObjeto(tabelaLote) || tabelaLote.lote !== lote || !ehObjeto(tabelaLote.clientes)) {
       return falha(['Este navegador não tem a tabela de apelidos deste lote. Recupere-a com o arquivo contatados_hoje do lote.']);
     }
-    if (!prefixoDoRetorno(tabelaLote.data)) {
-      return falha(['A tabela de apelidos deste lote não tem a data do contato (campo data): o texto do CRM começa com ela. Gere o arquivo de contatados de novo ou recupere a tabela com o contatados_hoje do lote.']);
-    }
     const apelidosDaTabela = Object.keys(tabelaLote.clientes);
     const status = validarStatus(statusArquivo, lote, apelidosDaTabela);
     const problemas = [...status.problemas];
     const comRetorno = status.ok ? status.ordem.filter((a) => status.porApelido[a] === 'com_retorno') : [];
     const resumos = status.ok ? validarResumos(resumosArquivos, lote, comRetorno) : null;
     if (resumos) problemas.push(...resumos.problemas);
+    // O texto do CRM começa com o dia do contato: sem a data, só bloqueia quando alguém seria registrado.
+    if (comRetorno.length && !prefixoDoRetorno(tabelaLote.data)) {
+      problemas.push('A tabela de apelidos deste lote não tem a data do contato (campo data), e o texto do CRM começa com ela. Escolha também o arquivo de contatados do lote (ele traz a data) ou registre à mão.');
+    }
     if (problemas.length) return falha(problemas);
 
     let aGravar = 0;
@@ -323,7 +325,7 @@
       if (item.acao === 'registrar') c.retornou += 1;
       if (item.status === 'sem_retorno') c.sem_retorno += 1;
       if (item.motivo === 'fora_da_lista') c.fora_da_lista += 1;
-      if (item.endereco === 'guardado' && (item.acao === 'registrar' || item.acao === 'adiado')) c.endereco_guardado += 1;
+      if (item.endereco === 'guardado' && item.acao === 'registrar') c.endereco_guardado += 1;
     });
     return c;
   }
@@ -364,7 +366,7 @@
       }
       if (item.acao === 'registrar' && !item.url) {
         item.acao = 'nao_registrar';
-        item.motivo = 'fora_da_lista';
+        item.motivo = item.grupo ? 'endereco_indisponivel' : 'fora_da_lista';
       }
       return item;
     });
