@@ -27,6 +27,12 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.168.0', data: '14/12/2026',
+      mudancas: [
+        'Clientes sem dívida: na página /crm/clientes-sem-divida, o novo botão "➕ Cadastrar vários" (ao lado de "Cadastrar exceção") cadastra muitos clientes de uma vez. Você cola os CNPJs (um por linha), o SmartTable busca cada um no CRM e mostra uma prévia (novos, já na lista, inativos, não achados) sem gravar nada; só depois da sua confirmação ele cadastra, um por vez, e no fim confere na lista do CRM. Para quando o CRM recusa três seguidos ou não confirma um cadastro. Clientes inativos não são reativados nem recadastrados.',
+      ],
+    },
+    {
       versao: '1.167.0', data: '14/12/2026',
       mudancas: [
         'Relatório (Alt+R) no formato Celular com 11 ou mais títulos (uma linha por título): a parcela agora aparece junto do número do título, no formato "80007 / 3", na própria coluna Título (sem coluna nova). Com até 10 títulos, que saem em cards ou lista compacta, a parcela já aparecia e não mudou.',

@@ -925,6 +925,7 @@
     'Retornos: Exportar',
     'Retornos: Importar (núcleo)',
     'Retornos: Importar',
+    'Clientes sem dívida',
   ]);
 
   const modulosCarregadosRegistrados = new Set();
