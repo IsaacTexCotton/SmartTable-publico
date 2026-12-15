@@ -10,7 +10,7 @@
  *   - coletar: a carteira inteira, grupo por grupo (sem tela hoje; ficou da v1.128.0 e segue testada).
  *
  * Em ambas:
- *   1. LISTA: lê `window.CLIENTES` (na lista de clientes) ou baixa `/crm/clientes` e lê o `var CLIENTES`
+ *   1. LISTA: lê `window.CLIENTES` (na lista de clientes) ou baixa `/crm/clientes/dados` (JSON; antes `/crm/clientes` e o `var CLIENTES`)
  *      embutido (fato confirmado na Busca Rápida, 30/09/2026);
  *   2. TÍTULOS: baixa a página de cada empresa (4 por vez, `credentials: same-origin`, 15 s de limite
  *      cada) e lê `__TITULOS_ABERTOS__` e o parágrafo "SCPC:", como a Fila do Módulo 7;
@@ -59,11 +59,10 @@
     return null;
   }
 
-  /** Lista de clientes: da página (se for a lista) ou baixada de /crm/clientes. */
+  /** Lista de clientes: da página (se for a lista) ou baixada de /crm/clientes/dados (JSON; desde 15/12/2026 a página não traz mais a lista). */
   async function lerListaDeClientes(buscar) {
     if (Array.isArray(window.CLIENTES)) return { clientes: window.CLIENTES, origem: 'página' };
-    const doc = lerHtml(await baixarTexto(`${window.location.origin}/crm/clientes`, buscar));
-    const lista = window.__smartTableUtil.lerVariavelDoScript(doc, 'CLIENTES');
+    const lista = window.__smartTableUtil.lerClientesDaResposta(await baixarTexto(`${window.location.origin}/crm/clientes/dados`, buscar));
     if (!Array.isArray(lista)) throw new Error('a lista de clientes não veio na página');
     return { clientes: lista, origem: 'baixada' };
   }

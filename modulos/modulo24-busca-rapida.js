@@ -20,6 +20,10 @@
  *     `var CLIENTES = [...]` embutida na própria página (mesmo formato de
  *     window.CLIENTES), em ~200 ms. A tabela só é desenhada no navegador, então
  *     a contagem sai de CLIENTES, não das linhas do HTML.
+ *   - MUDOU em 15/12/2026 (diagnóstico censurado do usuário): a página não traz mais
+ *     `var CLIENTES`. A lista vem de `/crm/clientes/dados?search=...` (JSON `{ clientes: [...] }`,
+ *     mesmos campos, `search` ainda filtra no servidor). A contagem e a busca por celular
+ *     agora leem esse endereço (v1.172.0); a lista nativa continua em /crm/clientes?search=.
  *   - A lista só tem quem DEVE: cliente sem dívida dá zero (o aviso diz isso).
  *   - A busca por celular consulta a lista disponível sem `search` e compara
  *     telefones normalizados localmente; respeita os demais filtros do CRM.
@@ -87,6 +91,20 @@
     const params = new URLSearchParams(location.search);
     params.set('search', termo);
     return `${location.origin}/crm/clientes?${params.toString()}`;
+  }
+
+  /**
+   * Endereço de onde a lista vem HOJE: `/crm/clientes/dados` (JSON), com os mesmos parâmetros da lista nativa. Fato de 15/12/2026: a página
+   * `/crm/clientes` não traz mais `var CLIENTES`; o CRM busca a lista neste endereço, que também filtra por `search`.
+   * `cnpj` não é filtro da lista (é da ficha individual).
+   */
+  function urlDosDados(termo) {
+    const params = new URLSearchParams(location.search);
+    params.delete('cnpj');
+    if (termo === undefined) params.delete('search');
+    else params.set('search', termo);
+    const query = params.toString();
+    return `${location.origin}/crm/clientes/dados${query ? `?${query}` : ''}`;
   }
 
   /** Lista atual do CRM sem o termo de busca; preserva os outros filtros. */
@@ -256,10 +274,13 @@
     return { acao: 'popup', clientes: unicos };
   }
 
-  /** Lê CLIENTES do HTML da lista (sem executar nada). undefined se não achou. */
-  function lerClientesDoHtml(html) {
-    const doc = new window.DOMParser().parseFromString(html, 'text/html');
-    return window.__smartTableUtil.lerVariavelDoScript(doc, 'CLIENTES');
+  /**
+   * Lê a lista da resposta de `/crm/clientes/dados` (JSON `{ clientes: [...] }`). Aceita também o HTML antigo com `var CLIENTES = [...]`. undefined se não achou.
+   * (O nome ficou da época em que a lista vinha no HTML; os testes e o diagnóstico usam.)
+   */
+  function lerClientesDoHtml(texto) {
+    const lista = window.__smartTableUtil.lerClientesDaResposta(texto);
+    return lista === null ? undefined : lista;
   }
 
   /**
@@ -268,7 +289,7 @@
    */
   async function contarClientes(termo, sinal) {
     try {
-      const resposta = await window.fetch(urlDaLista(termo), { credentials: 'same-origin', signal: sinal });
+      const resposta = await window.fetch(urlDosDados(termo), { credentials: 'same-origin', signal: sinal });
       if (!resposta.ok) return null;
       const lista = lerClientesDoHtml(await resposta.text());
       return Array.isArray(lista) ? lista : null;
@@ -386,7 +407,7 @@
     }
 
     try {
-      const resposta = await window.fetch(urlDaListaSemBusca(), { credentials: 'same-origin', signal: sinal });
+      const resposta = await window.fetch(urlDosDados(), { credentials: 'same-origin', signal: sinal });
       if (!resposta.ok) return null;
       const lista = lerClientesDoHtml(await resposta.text());
       if (!Array.isArray(lista)) return null;
@@ -925,6 +946,7 @@
     buscarCliente,
     decidir,
     urlDaLista,
+    urlDosDados,
     urlDaListaSemBusca,
     urlDoCliente,
     normalizarCelular,

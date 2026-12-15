@@ -27,6 +27,12 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.171.1', data: '15/12/2026',
+      mudancas: [
+        'Corrigido o Alt+B: ele deixou de abrir o cliente direto e caía sempre na lista do CRM. O CRM passou a entregar a lista de clientes por outro caminho (/crm/clientes/dados, em vez de embutida na página), e o script procurava no lugar antigo. Agora lê do endereço novo. Pelo mesmo motivo voltam a funcionar tudo que lê a lista: fila por prioridade (Alt+U), diário, lembretes de bloqueio, aviso de suspensão, checagem de retornos, exportar e importar retornos e o plano da carteira.',
+      ],
+    },
+    {
       versao: '1.171.0', data: '15/12/2026',
       mudancas: [
         'O botão "Continuar fila anterior" foi removido (pedido do usuário: "remover de vez"). Ele era da fila do Alt+I, que já tinha sido excluída, e agora aparecia também na barra dos títulos da tela do cliente. Nada mais mudou na fila: o chip "Minha fila X de Y" / "Fora da fila", o painel Voltar/Próximo, o Alt+P/Alt+V e o Alt+U (que retoma a fila de hoje sozinho) seguem como estavam.',

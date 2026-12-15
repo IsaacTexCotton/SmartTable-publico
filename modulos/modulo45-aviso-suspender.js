@@ -348,6 +348,10 @@
     if (!registrarDoDia() && !lerDoDia() && Array.isArray(window.CLIENTES)) setTimeout(registrarDoDia, CONFIG.REPETIR_REGISTRO_MS);
   }
 
+  // A lista chega depois do carregamento (v1.172.0: o CRM entrega por /crm/clientes/dados): repete a rotina da lista quando ela chegar.
+  document.addEventListener(window.__smartTableUtil?.EVENTO_LISTA_DE_CLIENTES || 'smarttable:lista-de-clientes', () => {
+    try { if (!cnpjDaPagina()) iniciar(); } catch (erro) { console.warn('[Aviso de suspensão] Falha ao ler a lista.', erro?.name); }
+  });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);
   else iniciar();
 

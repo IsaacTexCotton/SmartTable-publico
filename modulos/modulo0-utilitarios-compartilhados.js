@@ -380,6 +380,81 @@
     }
   }
 
+  /*
+   * LISTA DE CLIENTES (v1.172.0). CONFIRMADO no CRM real (diagnóstico censurado do usuário, 15/12/2026, só nomes e números): a página
+   * `/crm/clientes` NÃO traz mais `var CLIENTES = [...]`. `carregarClientes()` do CRM faz
+   * `fetch('/crm/clientes/dados' + window.location.search, { headers: { Accept: 'application/json' } })` e a resposta é JSON
+   * `{ clientes: [...], totalElements, kpi... }`, com os mesmos campos de antes (`controleCliente`, `cnpj`, `grupoCliente`, `razaoSocial`...). O servidor
+   * ainda filtra por `search` (e pelos outros parâmetros da URL): `search` sem ninguém devolve `clientes: []`.
+   * Os módulos continuam lendo `window.CLIENTES`; quem o publica agora é `carregarListaDeClientes()`, que repete a MESMA chamada do CRM e avisa com o
+   * evento `smarttable:lista-de-clientes` no `document` (quem lê no carregamento da página ouve esse evento).
+   */
+  const ENDERECO_DADOS_DA_LISTA = '/crm/clientes/dados';
+  const EVENTO_LISTA_DE_CLIENTES = 'smarttable:lista-de-clientes';
+  let promessaDaLista = null;
+
+  /** Está na LISTA de clientes (`/crm/clientes`, sem nada depois do caminho)? */
+  function naListaDeClientes() {
+    try {
+      return /^\/crm\/clientes\/?$/.test(window.location.pathname);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /**
+   * Os clientes de uma resposta da lista. Aceita o JSON atual (`{ clientes: [...] }`) e, por compatibilidade, o HTML antigo com `var CLIENTES = [...]`
+   * (até 14/12/2026). Qualquer outra coisa (sessão expirada, resposta quebrada) devolve null: nunca um palpite.
+   * @param {string} texto corpo da resposta
+   * @returns {object[]|null}
+   */
+  function lerClientesDaResposta(texto) {
+    const bruto = String(texto ?? '');
+    try {
+      const dados = JSON.parse(bruto);
+      return Array.isArray(dados?.clientes) ? dados.clientes : null;
+    } catch (_) {
+      /* não é JSON: tenta o formato antigo */
+    }
+    try {
+      const doc = new window.DOMParser().parseFromString(bruto, 'text/html');
+      const lista = lerVariavelDoScript(doc, 'CLIENTES');
+      return Array.isArray(lista) ? lista : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /**
+   * Publica `window.CLIENTES` na lista de clientes. Fora da lista devolve null sem buscar nada. Uma busca só por página; se falhar, a próxima chamada
+   * tenta de novo. Nada de dado de cliente vai ao console.
+   * @returns {Promise<object[]|null>}
+   */
+  function carregarListaDeClientes() {
+    if (Array.isArray(window.CLIENTES)) return Promise.resolve(window.CLIENTES);
+    if (!naListaDeClientes() || typeof window.fetch !== 'function') return Promise.resolve(null);
+    if (!promessaDaLista) {
+      promessaDaLista = (async () => {
+        try {
+          const resposta = await window.fetch(`${ENDERECO_DADOS_DA_LISTA}${window.location.search}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+          if (!resposta.ok) return null;
+          const lista = lerClientesDaResposta(await resposta.text());
+          if (!lista) return null;
+          if (!Array.isArray(window.CLIENTES)) window.CLIENTES = lista;
+          document.dispatchEvent(new window.CustomEvent(EVENTO_LISTA_DE_CLIENTES, { detail: { total: window.CLIENTES.length } }));
+          return window.CLIENTES;
+        } catch (erro) {
+          console.warn('[SmartTable] Não consegui ler a lista de clientes.', erro?.name);
+          return null;
+        }
+      })().then((lista) => {
+        if (lista === null) promessaDaLista = null;
+        return lista;
+      });
+    }
+    return promessaDaLista;
+  }
+
   // ============================================================
   // TÍTULO REPRESENTATIVO (regra de negócio confirmada com o usuário):
   // qual título "representa" o cliente na nota do CRM e na mensagem.
@@ -1040,6 +1115,7 @@
     }
   }
   limparResiduosDosContatosDoGoogle();
+  carregarListaDeClientes();
 
   window.__smartTableUtil = {
     Z_INDEX_POPUP,
@@ -1052,6 +1128,11 @@
     esperar,
     montarUrlCliente,
     naPaginaDoCliente,
+    naListaDeClientes,
+    lerClientesDaResposta,
+    carregarListaDeClientes,
+    ENDERECO_DADOS_DA_LISTA,
+    EVENTO_LISTA_DE_CLIENTES,
     criarDiv,
     normalizarCelular,
     chaveDoCelular,

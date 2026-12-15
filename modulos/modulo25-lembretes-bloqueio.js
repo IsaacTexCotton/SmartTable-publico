@@ -852,6 +852,14 @@
     } catch (erro) {
       console.warn('[Lembretes de bloqueio] Não consegui guardar o cluster da lista.', erro?.name);
     }
+    // A lista chega depois do carregamento (v1.172.0: o CRM entrega por /crm/clientes/dados): guarda os clusters quando ela chegar.
+    document.addEventListener(util()?.EVENTO_LISTA_DE_CLIENTES || 'smarttable:lista-de-clientes', () => {
+      try {
+        if (Array.isArray(window.CLIENTES)) registrarClustersDaLista(window.CLIENTES);
+      } catch (erro) {
+        console.warn('[Lembretes de bloqueio] Não consegui guardar o cluster da lista.', erro?.name);
+      }
+    });
     if (!cnpjDaPagina()) return;
 
     const avaliar = () => avaliarPaginaDoCliente().catch((erro) => {
