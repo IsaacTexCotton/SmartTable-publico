@@ -34,6 +34,16 @@
     'atraso atual': 'atraso-atual', 'titulos vencidos': 'titulos-vencidos', 'total a vencer': 'total-a-vencer', 'total': 'total',
   };
 
+  // v1.170.1: o CRM novo (15/12/2026) pôs o botão "Print do resumo" e a grade de cartões num wrapper. A grade é o elemento cujos filhos têm
+  // rótulo de KPI conhecido: o próprio nó, ou um filho direto dele. Sem rótulo reconhecido, vale o nó (comportamento antigo).
+  function acharGradeDeKpis(coluna) {
+    if (!coluna) return null;
+    const rotuloDe = (cartao) => (cartao.querySelector(':scope > p:first-child')?.textContent || '').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+    const ehGrade = (no) => Array.from(no.children).some((cartao) => NOMES_DOS_KPIS[rotuloDe(cartao)]);
+    if (ehGrade(coluna)) return coluna;
+    return Array.from(coluna.children).find((filho) => filho.tagName === 'DIV' && ehGrade(filho)) || coluna;
+  }
+
   let dialogo = null;
   let listaFrases = null;
   let caixaFormulario = null;
@@ -247,7 +257,7 @@
       '[data-smt-retorno-resumo="true"]{display:grid!important;grid-template-columns:minmax(220px,300px) minmax(0,1fr)!important;gap:24px!important;align-items:start!important;padding-bottom:20px!important;}',
       '[data-smt-retorno-identificacao="true"] h2{margin:0!important;font-size:17px!important;line-height:1.25!important;font-weight:650!important;color:#1b2330!important;}',
       '[data-smt-retorno-identificacao="true"] p{margin:5px 0 0!important;font-size:12px!important;line-height:1.45!important;color:#556072!important;}',
-      '[data-smt-retorno-kpis="true"]{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;gap:8px!important;margin:0!important;}',
+      '[data-smt-retorno-kpis="true"]{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;gap:8px!important;margin:0!important;width:100%!important;}',
       /* v1.150.0 (item 14): o seletor leva o ancestral [kpis]>div, senão a regra genérica (mais específica) apagava alerta, aviso e zero. */
       '[data-smt-retorno-kpis="true"]>div{min-width:0;padding:8px 10px!important;border:1px solid #e2e5ea!important;border-radius:8px!important;background:#fff!important;text-align:left!important;}',
       '[data-smt-retorno-kpis="true"]>div>p:first-child{margin:0!important;font-size:11.5px!important;font-weight:500!important;text-transform:none!important;letter-spacing:0!important;line-height:1.25!important;color:#556072!important;}',
@@ -1281,7 +1291,7 @@
         ajustarLarguraSeNecessario(cartaoCliente, false);
         resumoCliente.dataset.smtRetornoResumo = 'true';
         const identificacao = resumoCliente.querySelector(':scope > div:first-child');
-        const indicadores = resumoCliente.querySelector(':scope > div:nth-child(2)');
+        const indicadores = acharGradeDeKpis(resumoCliente.querySelector(':scope > div:nth-child(2)'));
         if (identificacao) identificacao.dataset.smtRetornoIdentificacao = 'true';
         if (indicadores) {
           indicadores.dataset.smtRetornoKpis = 'true';

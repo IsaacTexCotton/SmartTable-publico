@@ -27,6 +27,12 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.170.1', data: '15/12/2026',
+      mudancas: [
+        'Corrigido o perfil do cliente depois que o CRM mudou a tela: a faixa dos sete valores (Total vencido, Vencido negociado, Vencido não negociado, Atraso atual e os demais) aparecia espremida e com texto sobreposto. O CRM colocou o novo botão "Print do resumo" junto dessa faixa e o Retorno Rápido passou a tratar os dois como se fossem a faixa. Agora ele reconhece a faixa pelos próprios cartões, e o botão do CRM fica onde o CRM o pôs.',
+      ],
+    },
+    {
       versao: '1.170.0', data: '15/12/2026',
       mudancas: [
         'Retornos do WhatsApp (análise de padrões): ao registrar e enviar um contato, o SmartTable passa a guardar, só neste navegador, a faixa da régua do Alt+U do cliente, o valor vencido e qual variante de cada frase do catálogo de mensagens saiu (a chave e o número da variante, nunca o texto) com a revisão do catálogo. Isso vai no arquivo "Exportar contatados" que o coletor lê. Nada muda na tela, no texto das mensagens nem no que é enviado.',
