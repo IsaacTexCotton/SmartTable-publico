@@ -18,6 +18,10 @@
  *      do dia (Hoje ou Último dia útil, 10/12/2026: na segunda lê a sexta), as
  *      contagens, o lote e "Gerar arquivo". O painel só mostra números.
  *
+ * Contexto do contato (v1.170.0, análise de padrões): a captura também guarda a faixa da régua do Alt+U e o valor vencido (da
+ * classificação do dia do Módulo 7) e as variantes de frase do catálogo (Módulo 30) que estão no texto enviado: só chave, índice e
+ * tamanho da lista, nunca a frase. O valor vai ao arquivo do coletor em centavos; a ficha local só guarda o quartil.
+ *
  * Armazenamento (localStorage, só neste navegador):
  *   smarttable_retornos_capturas_v1_AAAAMMDD  capturas do dia (7 dias de retenção)
  *   smarttable_retornos_tabela_v1             lotes e a tabela apelido -> CNPJ
@@ -114,6 +118,50 @@
   }
 
   /**
+   * Faixa da régua do Alt+U e valor vencido do cliente, lidos da classificação do dia que o Módulo 7 guarda (a mesma que o Alt+S
+   * usa para a prioridade). Só vale se a régua da classificação é a atual (o Módulo 7 já descarta a de outro dia ou outra régua).
+   * Cliente que não está na classificação de hoje (cobrado fora da fila) fica sem estes campos. Nunca lança.
+   *
+   * @param {string} chave CNPJ do cliente (14 dígitos).
+   * @returns {{faixa_regua?: number, versao_regua?: number, valor_centavos?: number}}
+   */
+  function contextoDaFila(chave) {
+    const resultado = {};
+    try {
+      const fila = window.filaPrioridadeDebug;
+      const versao = fila?.CONFIG?.VERSAO_REGUA;
+      if (typeof fila?.lerCacheClassificacao !== 'function' || !Number.isInteger(versao)) return resultado;
+      const n = nucleo();
+      const item = fila.lerCacheClassificacao()?.resultados?.find((r) => n.chaveDoCnpj(r?.cliente?.cnpj) === chave);
+      if (!item) return resultado;
+      if (Number.isInteger(item.prioridade)) {
+        resultado.faixa_regua = item.prioridade;
+        resultado.versao_regua = versao;
+      }
+      const valor = Number(item.valorVencido);
+      // 0 é o que o Módulo 7 grava quando não leu nenhum saldo: tratado como "sem valor", nunca como dívida de zero real.
+      if (Number.isFinite(valor) && valor > 0) resultado.valor_centavos = Math.round(valor * 100);
+    } catch (erro) { /* sem a classificação do dia: o contato sai sem faixa e sem valor */ }
+    return resultado;
+  }
+
+  /**
+   * Variantes de frase do catálogo (Módulo 30) que estão no texto que vai para o WhatsApp, com a revisão do catálogo.
+   * Só a chave, o índice e o tamanho da lista saem daqui: nunca a frase. Nunca lança.
+   *
+   * @param {string} texto
+   * @returns {{variantes?: object[], catalogo_rev?: number}}
+   */
+  function variantesDoTexto(texto) {
+    try {
+      const usos = window.__catalogoMensagens?.variantesUsadas?.();
+      return nucleo().variantesNoTexto(usos, texto) || {};
+    } catch (erro) {
+      return {};
+    }
+  }
+
+  /**
    * Guarda o número usado no link e a impressão digital do texto da parte 1.
    * Chamada pelo Módulo 3 com a URL que a página entregou ao window.open. Nunca
    * lança: uma falha aqui não pode atrapalhar o envio.
@@ -141,6 +189,9 @@
       if (imp) registro.imp = imp;
       const grupo = n.grupoDaUrl(location.href);
       if (grupo) registro.g = grupo;
+      // Contexto da análise de padrões (Etapa 4): faixa da régua, valor e variantes de frase. Falha aqui nunca derruba a captura.
+      const contexto = n.conferirContexto(Object.assign({}, contextoDaFila(chave), variantesDoTexto(link.texto)));
+      if (contexto) registro.x = contexto;
       const dia = chaveDia(agora);
       const guardadas = lerCapturasDoDia(dia);
       guardadas.push(registro);
@@ -246,6 +297,8 @@
       telefoneRecusado: montagem.resumo.telefoneRecusado,
       semNome: montagem.resumo.semNome,
       semImpressao: montagem.resumo.semImpressao,
+      semFaixa: montagem.resumo.semFaixa,
+      semVariantes: montagem.resumo.semVariantes,
       contatosSemCaptura: n.contarContatosSemCaptura(eventosDeContatoDoDia(dia), capturas),
       lotesDeHoje: lotesDoDia.length,
       proximoLote: proximo,

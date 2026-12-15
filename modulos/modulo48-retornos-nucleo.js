@@ -31,6 +31,14 @@
   // Código do grupo do cliente no endereço da página dele (`/crm/clientes/grupo/<código>?cnpj=...`). Só letras, dígitos, `_` e `-`.
   const RE_GRUPO = /^[A-Za-z0-9_-]{1,40}$/;
   const LETRAS_DE_LOTE = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  // Contexto do contato para a análise de padrões (Etapa 4). Chave do catálogo de mensagens (`cta.generico`), com `:forma` quando a
+  // forma não é a única (`situacao.ultimoDia:plural`, `saudacao:manha|comNome`). Só letras e dígitos: nenhum texto de mensagem passa por aqui.
+  const RE_CHAVE_DE_VARIANTE = /^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z0-9]+){0,3}(:[A-Za-z][A-Za-z0-9|]*)?$/;
+  const MAXIMO_VARIANTES = 80;
+  const MAXIMO_CENTAVOS = 1e12;
+  // Um modelo de frase só vale como prova de "esta variante saiu" se sobra pelo menos isto de texto fixo (sem as {{variáveis}}).
+  const MINIMO_DE_TEXTO_FIXO = 8;
+  const RE_VARIAVEL_DO_MODELO = /\{\{\s*[a-zA-Z0-9_.]+\s*\}\}/g;
 
   /* ---------------------------------------------------------------------
    * 1. IMPRESSÃO DIGITAL DO TEXTO DA PARTE 1 (âncora forte)
@@ -269,6 +277,75 @@
     return valor.replace(/\s+/g, ' ').trim().slice(0, TAMANHO_MAXIMO_NOME);
   }
 
+  /* ---------------------------------------------------------------------
+   * 5a. CONTEXTO DO CONTATO (análise de padrões, Etapa 4)
+   * --------------------------------------------------------------------- */
+  const ehInteiro = (v, minimo, maximo) => Number.isInteger(v) && v >= minimo && v <= maximo;
+
+  /**
+   * Confere o contexto guardado na captura: faixa da régua do Alt+U (com a versão da régua, que dá o sentido ao número), valor
+   * vencido em centavos, as variantes de frase que saíram (chave do catálogo + índice + tamanho da lista) e a revisão do catálogo.
+   * Só números e chaves em formato fixo; qualquer campo fora do formato é descartado. O texto da mensagem nunca entra.
+   *
+   * @param {*} bruto
+   * @returns {object|null} null se não sobrou nada.
+   */
+  function conferirContexto(bruto) {
+    if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return null;
+    const contexto = {};
+    if (ehInteiro(bruto.faixa_regua, 1, 99) && ehInteiro(bruto.versao_regua, 1, 999)) {
+      contexto.faixa_regua = bruto.faixa_regua;
+      contexto.versao_regua = bruto.versao_regua;
+    }
+    if (ehInteiro(bruto.valor_centavos, 0, MAXIMO_CENTAVOS)) contexto.valor_centavos = bruto.valor_centavos;
+    if (Array.isArray(bruto.variantes)) {
+      const vistas = new Set();
+      const variantes = [];
+      for (const v of bruto.variantes.slice(0, MAXIMO_VARIANTES)) {
+        if (!v || typeof v !== 'object') continue;
+        if (typeof v.chave !== 'string' || v.chave.length > 60 || !RE_CHAVE_DE_VARIANTE.test(v.chave) || vistas.has(v.chave)) continue;
+        if (!ehInteiro(v.de, 2, 99) || !ehInteiro(v.indice, 0, v.de - 1)) continue;
+        vistas.add(v.chave);
+        variantes.push({ chave: v.chave, indice: v.indice, de: v.de });
+      }
+      if (variantes.length > 0) {
+        contexto.variantes = variantes;
+        contexto.catalogo_rev = ehInteiro(bruto.catalogo_rev, 0, 1e9) ? bruto.catalogo_rev : 0;
+      }
+    }
+    return Object.keys(contexto).length > 0 ? contexto : null;
+  }
+
+  /**
+   * Entre as variantes que o catálogo diz ter usado, só as que de fato estão no texto enviado: cada pedaço fixo do modelo da frase
+   * (o que sobra tirando as {{variáveis}}) precisa aparecer no texto, comparados pela mesma normalização da impressão digital. Sem
+   * isso uma montagem anterior na mesma página, ou um texto que o usuário editou, poderia atribuir ao contato uma frase que não saiu.
+   * Se o catálogo mudou no meio (revisões diferentes), vale só a revisão mais nova entre as encontradas.
+   *
+   * @param {{chave: string, forma: string, indice: number, de: number, rev: number, modelo: string}[]} usos
+   * @param {string} texto O texto do link do WhatsApp.
+   * @returns {{variantes: {chave: string, indice: number, de: number}[], catalogo_rev: number}|null}
+   */
+  function variantesNoTexto(usos, texto) {
+    if (!Array.isArray(usos) || typeof texto !== 'string') return null;
+    const alvo = normalizarParaImpressao(texto);
+    if (!alvo) return null;
+    const achadas = [];
+    for (const uso of usos) {
+      if (!uso || typeof uso.modelo !== 'string' || typeof uso.chave !== 'string') continue;
+      const pedacos = uso.modelo.split(RE_VARIAVEL_DO_MODELO).map(normalizarParaImpressao).filter(Boolean);
+      const fixo = pedacos.reduce((soma, p) => soma + p.length, 0);
+      if (fixo < MINIMO_DE_TEXTO_FIXO || !pedacos.every((p) => alvo.includes(p))) continue;
+      const chave = uso.forma && uso.forma !== 'unico' ? `${uso.chave}:${uso.forma}` : uso.chave;
+      achadas.push({ chave, indice: uso.indice, de: uso.de, rev: Number.isInteger(uso.rev) ? uso.rev : 0 });
+    }
+    if (achadas.length === 0) return null;
+    const revisao = Math.max(...achadas.map((a) => a.rev));
+    const variantes = achadas.filter((a) => a.rev === revisao).map(({ chave, indice, de }) => ({ chave, indice, de }));
+    const contexto = conferirContexto({ variantes, catalogo_rev: revisao });
+    return contexto && contexto.variantes ? { variantes: contexto.variantes, catalogo_rev: contexto.catalogo_rev } : null;
+  }
+
   /**
    * Confere um registro de captura lido do armazenamento. Devolve o registro
    * limpo ou null. Campos: ts (ms), c (CNPJ, 14 dígitos), tel (dígitos do link),
@@ -287,6 +364,8 @@
     const captura = { ts: bruto.ts, c, tel: bruto.tel };
     if (typeof bruto.imp === 'string' && /^[0-9a-f]{12}$/.test(bruto.imp)) captura.imp = bruto.imp;
     if (typeof bruto.g === 'string' && RE_GRUPO.test(bruto.g)) captura.g = bruto.g;
+    const contexto = conferirContexto(bruto.x);
+    if (contexto) captura.x = contexto;
     for (const campo of ['rs', 'nf', 'nc']) {
       const valor = texto120(bruto[campo]);
       if (valor) captura[campo] = valor;
@@ -345,7 +424,7 @@
    */
   function montarContatadosHoje({ capturas, agora, lote, dia }) {
     const hoje = dataIsoLocal(dia || agora);
-    const resumo = { linhas: 0, clientes: 0, foraDoDia: 0, telefoneRecusado: 0, semNome: 0, semImpressao: 0 };
+    const resumo = { linhas: 0, clientes: 0, foraDoDia: 0, telefoneRecusado: 0, semNome: 0, semImpressao: 0, semFaixa: 0, semVariantes: 0 };
     const doDia = [];
     for (const captura of capturas || []) {
       if (dataIsoLocal(new Date(captura.ts)) !== hoje) { resumo.foraDoDia += 1; continue; }
@@ -376,6 +455,9 @@
       if (captura.nf && captura.nf !== captura.rs) linha.nome_fantasia = captura.nf;
       if (captura.nc) linha.nome_contato = captura.nc;
       if (captura.imp) linha.impressao_texto = captura.imp; else resumo.semImpressao += 1;
+      if (captura.x) linha.contexto = captura.x;
+      if (!captura.x || captura.x.faixa_regua === undefined) resumo.semFaixa += 1;
+      if (!captura.x || !captura.x.variantes) resumo.semVariantes += 1;
       return linha;
     });
     resumo.linhas = clientes.length;
@@ -442,6 +524,8 @@
     proximoLote,
     apelidoDoCliente,
     conferirCaptura,
+    conferirContexto,
+    variantesNoTexto,
     completarCadastro,
     montarContatadosHoje,
     contarContatosSemCaptura,

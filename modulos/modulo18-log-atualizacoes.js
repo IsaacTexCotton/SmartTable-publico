@@ -27,6 +27,12 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.170.0', data: '15/12/2026',
+      mudancas: [
+        'Retornos do WhatsApp (análise de padrões): ao registrar e enviar um contato, o SmartTable passa a guardar, só neste navegador, a faixa da régua do Alt+U do cliente, o valor vencido e qual variante de cada frase do catálogo de mensagens saiu (a chave e o número da variante, nunca o texto) com a revisão do catálogo. Isso vai no arquivo "Exportar contatados" que o coletor lê. Nada muda na tela, no texto das mensagens nem no que é enviado.',
+      ],
+    },
+    {
       versao: '1.169.0', data: '15/12/2026',
       mudancas: [
         'Painel da Carteira removido (pedido do usuário: "eu não uso mais o Alt+M"): o atalho Alt+M, o painel, a fotografia diária da lista de clientes, os lembretes de backup do histórico e o botão de backup deixaram de existir. O Alt+M agora não faz nada. O histórico que o painel guardou no navegador (banco "smarttable_carteira") continua lá, parado e sem uso; se quiser apagar, use o passo descrito em docs/pendencias.md.',

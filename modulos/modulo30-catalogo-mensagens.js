@@ -819,9 +819,31 @@
         texto = typeof escolher === 'function'
           ? escolher(typeof semente === 'function' ? semente() : (semente ?? ''), lista)
           : lista[0];
+        // Fora da prévia, guarda qual variante do rodízio saiu (só o índice e o tamanho da lista, para a análise de padrões).
+        if (catalogoDaPrevia === null) registrarUsoDeVariante(chave, formaId, lista, texto, cat.rev);
       }
     }
     return substituir(texto, vars);
+  }
+
+  /**
+   * Análise de padrões (Etapa 4): qual variante de cada texto com rodízio saiu na última montagem, SEM a prévia do editor.
+   * Guarda só em memória (some ao recarregar a página). `modelo` é o texto cru da variante (com {{variáveis}}): serve só para quem
+   * confere se ela está na mensagem enviada e nunca deve ser gravado nem exportado. Limita o tamanho (uma entrada por chave e forma).
+   */
+  const MAX_USOS_DE_VARIANTE = 80;
+  const usosDeVariante = new Map();
+  function registrarUsoDeVariante(chave, formaId, lista, texto, rev) {
+    const indice = lista.indexOf(texto);
+    if (indice < 0) return;
+    const id = `${chave}\u0000${formaId}`;
+    if (!usosDeVariante.has(id) && usosDeVariante.size >= MAX_USOS_DE_VARIANTE) return;
+    usosDeVariante.set(id, { chave, forma: formaId, indice, de: lista.length, rev: Number.isInteger(rev) && rev >= 0 ? rev : 0, modelo: texto });
+  }
+
+  /** As variantes usadas desde que a página carregou (a mais recente de cada chave e forma). Cópia: mexer nela não muda o registro. */
+  function variantesUsadas() {
+    return [...usosDeVariante.values()].map((uso) => ({ ...uso }));
   }
 
   /* ---------------------------------------------------------------------
@@ -1166,6 +1188,7 @@
     padrao,
     defDe,
     lerCatalogo,
+    variantesUsadas,
     comRascunho,
     comColetaDeDesativados,
     comTextosAtivos,
