@@ -26,7 +26,8 @@
  *     PROMETIDA, igual ao cartão "Cumpridas" da tela Promessas. A lista pede só
  *     sábado a sexta (`dataInicio`/`dataFim` filtram a data prometida), então
  *     abre rápido. Promessa prometida antes da semana e paga nela NÃO entra.
- *   - ALT+M (buscarPromessasDaSemana, Módulo 23): a semana do DIA DO PAGAMENTO
+ *   - (SEM USO desde a v1.169.0, quando o Alt+M/Carteira foi removido; buscarPromessasDaSemana ficou
+ *     só como código e teste, candidato a limpeza): a semana do DIA DO PAGAMENTO
  *     estimado (abaixo). A busca vai de DIAS_RETROATIVOS antes do início da
  *     semana até DIAS_ADIANTE depois da sexta (promessa agendada para a frente
  *     e paga antes tem data prometida fora da semana). Verificação de promessa
@@ -37,7 +38,7 @@
  * dia de abertura; abrir de novo ou trocar de semana nesse prazo não consulta o
  * CRM. O botão "Atualizar" ignora o cache. Erro nunca é guardado.
  *
- * DATA DO PAGAMENTO (só do Alt+M; decisão do usuário): o CRM não guarda o dia do pagamento.
+ * DATA DO PAGAMENTO (só do antigo Alt+M, removido na v1.169.0; decisão do usuário): o CRM não guarda o dia do pagamento.
  * A verificação é automática, de madrugada, no dia útil DEPOIS do pagamento
  * (diagnóstico do usuário: 95% de um só verificador, 90% entre 0h e 7h). Então
  * o pagamento é estimado como o DIA ÚTIL ANTERIOR à verificação (fim de semana
@@ -276,7 +277,7 @@
    * @param {object[]} itens Promessas da lista da API.
    * @param {{inicioIso: string, fimIso: string}} semana
    * @param {Object<string, number>} [valoresDoDetalhe] valorPago lido no detalhe (por id), pra quem veio sem valor na lista.
-   * @param {(item: object, semana: object) => boolean} [criterio] Quem entra; padrão: o dia estimado do pagamento (Alt+M).
+   * @param {(item: object, semana: object) => boolean} [criterio] Quem entra; padrão: o dia estimado do pagamento (do antigo Alt+M).
    * @returns {{porPessoa: {nome: string, valor: number, quantidade: number, presente: boolean}[], semValor: number}}
    */
   function apurarPromessas(itens, semana, valoresDoDetalhe = {}, criterio = promessaEntraNaSemana) {
@@ -321,7 +322,7 @@
   /**
    * Busca na API as promessas da janela e apura a semana.
    *
-   * Serve para qualquer PERÍODO (o Alt+M usa para o mês): a janela vai de
+   * Serve para qualquer PERÍODO (o antigo Alt+M, removido na v1.169.0, usava para o mês): a janela vai de
    * DIAS_RETROATIVOS antes do início até DIAS_ADIANTE depois do fim.
    *
    * @param {{inicio: Date, inicioIso: string, fimIso: string}} semana
@@ -350,7 +351,6 @@
   /**
    * Busca na API as promessas PROMETIDAS na semana (critério do Alt+D desde a v1.146.0,
    * o mesmo da tela Promessas): a lista pede só sábado a sexta, sem janela larga.
-   * O Alt+M não usa esta função: ele segue em buscarPromessasDaSemana.
    *
    * @param {{inicioIso: string, fimIso: string}} semana
    * @param {Date} [hoje] Padrão: agora (o dia das "promessas feitas hoje").
@@ -816,7 +816,7 @@
   }
 
   // O que já foi lido, por semana e dia de abertura (a virada do dia troca a chave). Só leituras
-  // completas entram: erro nunca fica guardado. É só do painel; o Alt+M não usa.
+  // completas entram: erro nunca fica guardado. É só do painel.
   const cacheLeituras = new Map();
 
   function leituraEmCache(chave) {

@@ -148,17 +148,12 @@
     },
     {
       nome: 'Indicadores e confiabilidade',
-      resumo: 'Recebimentos, carteira, diário, diagnóstico e atualização.',
+      resumo: 'Recebimentos, diário, diagnóstico e atualização.',
       itens: [
         {
           titulo: 'Recebido na semana e meta', atalho: 'Alt+D',
           resumo: 'Mostra os recebimentos do período semanal e a meta.',
           detalhes: 'A semana usada pelo sistema vai de sábado a sexta. O painel abre com o Total recuperado dos dois e a meta logo abaixo, seguidos de uma tabela com Isaac, Bianca e os dois (depósitos e promessas cumpridas), e termina com o que foi prometido hoje, que ainda não é dinheiro recebido. As promessas cumpridas contam pela data prometida, como na tela Promessas. Os números lidos ficam guardados por 5 minutos; o botão Atualizar consulta o CRM de novo, conforme os dados disponíveis no CRM.'
-        },
-        {
-          titulo: 'Painel Carteira', atalho: 'Alt+M',
-          resumo: 'Reúne vencido, aging, evolução, cura e resultado.',
-          detalhes: 'O painel tem abas Hoje, Evolução, Resultado e Régua, com métricas calculadas a partir do diário e das fontes do CRM. Indicadores sem uma fonte confiável não são inventados nem exibidos como números confirmados.'
         },
         {
           titulo: 'Diário de cobrança', atalho: 'Registro automático',

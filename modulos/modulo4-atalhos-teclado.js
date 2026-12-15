@@ -104,7 +104,6 @@
     TECLA_ATENDIMENTO_RAPIDO: 'KeyA',
     TECLA_CONFIGURACOES: 'KeyO',
     TECLA_RECEBIDO_SEMANA: 'KeyD',
-    TECLA_CARTEIRA: 'KeyM',
     TECLA_PROMESSA_RAPIDA: 'KeyN',
     TECLA_LEMBRETES_BLOQUEIO: 'KeyE',
     TECLA_EDITOR_MENSAGENS: 'KeyX',
@@ -145,7 +144,6 @@
     { tecla: 'Alt+B', descricao: 'Busca rápida de cliente por nome, CNPJ ou celular' },
     { tecla: 'Alt+L', descricao: 'Ver o que mudou nas últimas versões' },
     { tecla: 'Alt+D', descricao: 'Quanto entrou na semana (sáb a sex), Isaac e Bianca' },
-    { tecla: 'Alt+M', descricao: 'Carteira: vencido, aging, tendência, cura e resultado do período' },
     { tecla: 'Alt+E', descricao: 'Regras de lembrete de bloqueio (só avisa, não bloqueia nada)' },
     { tecla: 'Alt+X', descricao: 'Mensagens do Alt+A: ver os textos, editar como rascunho, ver a prévia da mensagem completa, publicar, ver o histórico e voltar a uma versão' },
     { tecla: 'Alt+O', descricao: 'Abrir/fechar as configurações (interruptores)' },
@@ -522,8 +520,8 @@
   }
 
   /**
-   * Pontes pros painéis dos módulos 9 (Alt+O), 10 (Alt+D), 14
-   * (Alt+M), 17 (Alt+N) e 25 (Alt+E): checam a existência em vez de assumir; módulo que
+   * Pontes pros painéis dos módulos 9 (Alt+O), 10 (Alt+D),
+   * 17 (Alt+N) e 25 (Alt+E): checam a existência em vez de assumir; módulo que
    * não carregou (cache antigo, @require 404) avisa e não derruba os outros.
    */
   function alternarPainelRecebido() {
@@ -544,16 +542,6 @@
       return;
     }
     promessa.alternarPainel();
-  }
-
-  function alternarPainelCarteira() {
-    const painel = window.__carteira;
-    if (!painel || typeof painel.alternarPainel !== 'function') {
-      console.warn('[Atalhos] O Módulo 14 (carteira) não carregou -- Alt+M sem efeito.');
-      window.__smartTableUtil?.toast?.('Painel da carteira não carregou (veja o console).');
-      return;
-    }
-    painel.alternarPainel();
   }
 
   function alternarLembretesBloqueio() {
@@ -931,10 +919,6 @@
         case CONFIG_ATALHOS.TECLA_RECEBIDO_SEMANA:
           e.preventDefault();
           alternarPainelRecebido();
-          break;
-        case CONFIG_ATALHOS.TECLA_CARTEIRA:
-          e.preventDefault();
-          alternarPainelCarteira();
           break;
         case CONFIG_ATALHOS.TECLA_PROMESSA_RAPIDA:
           e.preventDefault();

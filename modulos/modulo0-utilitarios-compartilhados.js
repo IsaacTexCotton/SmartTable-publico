@@ -751,7 +751,7 @@
   }
 
   /*
-   * LISTA DE CLIENTES FILTRADA? (usada pela Carteira e pelo Alt+U)
+   * LISTA DE CLIENTES FILTRADA? (usada pelo Alt+U e pelo diário)
    * Com um filtro do CRM ligado, window.CLIENTES traz só parte da carteira.
    * CONFIRMADO no CRM: o formulário de filtros é GET; filtro ligado vai pro
    * endereço (?cartorio=true&diasCartorio=6&cartorioModo=QUALQUER) e a lista
@@ -895,15 +895,12 @@
     'Checagem de Retornos',
     'Painel de Configurações',
     'Recebido na Semana',
-    'Carteira',
     'Alertas Gerais',
     'Negociações',
     'Promessa Rápida',
     'Mensagens de Cobrança',
     'DOM dos Atalhos',
     'Envio e Cópia',
-    'Carteira: Dados',
-    'Carteira: Histórico',
     'Busca Rápida',
     'Lembretes de Bloqueio',
     'Meta Semanal',

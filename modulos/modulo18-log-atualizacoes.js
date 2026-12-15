@@ -27,6 +27,13 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.169.0', data: '15/12/2026',
+      mudancas: [
+        'Painel da Carteira removido (pedido do usuário: "eu não uso mais o Alt+M"): o atalho Alt+M, o painel, a fotografia diária da lista de clientes, os lembretes de backup do histórico e o botão de backup deixaram de existir. O Alt+M agora não faz nada. O histórico que o painel guardou no navegador (banco "smarttable_carteira") continua lá, parado e sem uso; se quiser apagar, use o passo descrito em docs/pendencias.md.',
+        'Nada mais mudou para você: o Alt+D (recebido na semana), o Alt+U (fila), o Alt+E (lembretes de bloqueio, que mantêm as regras e os estados já gravados) e o Alt+A seguem como estavam.',
+      ],
+    },
+    {
       versao: '1.168.0', data: '14/12/2026',
       mudancas: [
         'Clientes sem dívida: na página /crm/clientes-sem-divida, o novo botão "➕ Cadastrar vários" (ao lado de "Cadastrar exceção") cadastra muitos clientes de uma vez. Você cola os CNPJs (um por linha), o SmartTable busca cada um no CRM e mostra uma prévia (novos, já na lista, inativos, não achados) sem gravar nada; só depois da sua confirmação ele cadastra, um por vez, e no fim confere na lista do CRM. Para quando o CRM recusa três seguidos ou não confirma um cadastro. Clientes inativos não são reativados nem recadastrados.',

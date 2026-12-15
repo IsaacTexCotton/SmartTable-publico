@@ -166,7 +166,7 @@
     return e;
   }
 
-  // Mesma rota que a Carteira (Módulo 14) fotografa.
+  // Rota da lista de clientes do CRM (a antiga Carteira, removida na v1.169.0, fotografava a mesma).
   function naListaDeClientes() {
     return /^\/crm\/clientes\/?$/.test(location.pathname);
   }

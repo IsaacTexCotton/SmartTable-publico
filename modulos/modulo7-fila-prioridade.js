@@ -166,7 +166,7 @@
     // histórico com a numeração antiga nunca ser lido com os nomes da nova.
     VERSAO_REGUA: 7,
     // Prioridade 3: última movimentação OU último contato há tantos dias corridos
-    // OU MAIS (>=). A Carteira (Módulo 14) tem limite próprio (30) e não acompanha.
+    // OU MAIS (>=).
     DIAS_MOVIMENTACAO_ANTIGA: 14,
     // Limiares do aviso de suspensão SCPC, vindos do Módulo 0. O Módulo 2
     // (protegido) ainda tem cópia própria: manter sincronizado se divergir.
@@ -1994,16 +1994,18 @@
     return detectar(window.CLIENTES, { pessoas: pessoasDaListaCompleta() });
   }
 
+  /** A carteira fixa (era CONFIG_CARTEIRA.PESSOAS, do Módulo 22, removido na v1.169.0). */
+  const PESSOAS_DA_CARTEIRA = Object.freeze(['isaac']);
+
   /**
-   * Primeiros nomes cuja lista (`?negociador=`) vale como lista COMPLETA: a carteira configurada (PESSOAS) MAIS quem está logado.
+   * Primeiros nomes cuja lista (`?negociador=`) vale como lista COMPLETA: a carteira configurada (PESSOAS_DA_CARTEIRA) MAIS quem está logado.
    * v1.131.2: antes só valia a carteira (fixa em 'isaac'), e a lista própria de qualquer outro login era tratada como "filtrada":
    * o Alt+U não gravava o cache do dia e o Alt+S registrava a anotação sem "Prioridade:". Lista de OUTRA pessoa segue como filtro.
    * Usuário logado não lido (Módulo 6 ausente ou sem o botão do usuário) = só a carteira, como antes (falha fechada).
    * @returns {string[]}
    */
   function pessoasDaListaCompleta() {
-    const base = window.__carteira?.CONFIG_CARTEIRA?.PESSOAS;
-    const pessoas = Array.isArray(base) ? [...base] : [];
+    const pessoas = [...PESSOAS_DA_CARTEIRA];
     let nome = '';
     try {
       const logado = window.__contextoAdicionalDebug?.lerUsuarioLogado?.();

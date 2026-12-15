@@ -27,7 +27,7 @@
  * CLUSTER: a página do cliente NÃO traz o cluster (diagnóstico censurado do
  * usuário, 02/10/2026: nenhuma variável, script, elemento ou atributo). Ele só
  * existe na LISTA de clientes (window.CLIENTES.cluster), então a lista, ao
- * abrir, alimenta um cache local por hash do CNPJ (o mesmo da Carteira, sem
+ * abrir, alimenta um cache local por hash do CNPJ (o mesmo que a antiga Carteira usava, sem
  * nome nem CNPJ). Cluster desconhecido ou com mais de DIAS_CLUSTER_VALIDO dias
  * NUNCA falha calado: se a situação casa, o aviso diz que não conseguiu conferir.
  *
@@ -43,7 +43,7 @@
  * parcial NUNCA vira "deixou de casar" (isso mandaria liberar um cliente que deve
  * continuar bloqueado). Em aba escondida (as da fila do Alt+U) espera ficar visível.
  *
- * ONDE COLAR: depois dos Módulos 0, 1, 12, 16 e 22 (usa o hash do 22, o simular() do 1
+ * ONDE COLAR: depois dos Módulos 0, 1, 12 e 16 (o hash do CNPJ é do próprio módulo desde a v1.169.0, o simular() do 1
  * e a espera dos acordos do 16) e ANTES do Módulo 4 (que liga o Alt+E).
  * ========================================================================= */
 (function () {
@@ -103,7 +103,6 @@
   let avisoEl = null;
   let iniciou = false;
   let contadorDeIds = 0;
-  let avisouSemHash = false;
 
   const cnpjDaPagina = () => window.__smartTableUtil?.cnpjDaPagina?.() ?? ''; // Módulo 0
 
@@ -134,15 +133,29 @@
 
   const objetoSimples = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 
-  /** Hash do CNPJ (53 bits, o da Carteira). Sem o Módulo 22 não há como guardar nada: null. */
-  function chaveDoCliente(cnpj) {
-    const h = window.__carteiraDados?.hashCnpj?.(cnpj);
-    if (Number.isFinite(h)) return String(h);
-    if (!avisouSemHash) {
-      avisouSemHash = true;
-      console.warn('[Lembretes de bloqueio] O Módulo 22 (hash do CNPJ) não carregou -- os lembretes ficam desligados.');
+  /** cyrb53 (53 bits). Idêntico ao que o Módulo 22 usava: as chaves já gravadas no localStorage continuam valendo. */
+  function cyrb53(texto) {
+    let h1 = 0xdeadbeef;
+    let h2 = 0x41c6ce57;
+    for (let i = 0; i < texto.length; i += 1) {
+      const ch = texto.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
     }
-    return null;
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+  }
+
+  /**
+   * Chave do cliente: hash do CNPJ (só dígitos; o prefixo "carteira:cnpj:" é histórico e NÃO pode mudar, senão os
+   * lembretes já gravados se perdem). Sem CNPJ: null.
+   */
+  function chaveDoCliente(cnpj) {
+    if (cnpj === null || cnpj === undefined) return null;
+    const texto = String(cnpj).trim();
+    if (texto === '') return null;
+    return String(cyrb53(`carteira:cnpj:${texto.replace(/\D/g, '') || texto}`));
   }
 
   const hojeIso = (hoje) => util().dataIso(util().normalizarData(hoje ?? new Date()));
