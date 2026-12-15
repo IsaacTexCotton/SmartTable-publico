@@ -516,63 +516,6 @@
     return clientes;
   }
 
-  function removerBotaoRetomar() {
-    const el = document.getElementById('fila-btn-retomar');
-    if (el) el.remove();
-  }
-
-  function criarBotaoRetomar(fila) {
-    if (document.getElementById('fila-btn-retomar')) return;
-
-    // indiceAtual já É "onde parei" (sincronizarPosicao o mantém), então
-    // retomar vai pra ele, sem +1 (+1 pularia o cliente onde parou). Só é
-    // -1 se nunca visitou o primeiro; Math.max volta pro início.
-    const indiceRetomada = Math.max(0, fila.indiceAtual);
-    const restantes = fila.clientes.length - indiceRetomada;
-    if (restantes <= 0) return; // não sobrou nada pra retomar
-
-    const btn = document.createElement('button');
-    btn.id = 'fila-btn-retomar';
-    btn.type = 'button';
-    btn.textContent = `↻ Continuar fila anterior (${restantes} restante${restantes > 1 ? 's' : ''})`;
-    btn.onclick = () => {
-      const clienteParaRetomar = fila.clientes[indiceRetomada];
-      if (clienteParaRetomar) window.location.href = clienteParaRetomar.url;
-    };
-
-    const ancora = ancoraToolbarLista();
-    if (ancora) {
-      // Ação secundária: estilo "ghost", como o botão "Limpar".
-      btn.className = 'pbi-btn pbi-btn-ghost';
-      Object.assign(btn.style, {
-        color: '#B45309',
-        borderColor: '#B45309',
-      });
-      ancora.appendChild(btn);
-      return;
-    }
-
-    // Fallback flutuante.
-    Object.assign(btn.style, {
-      position: 'fixed',
-      bottom: '60px',
-      left: '16px',
-      background: '#B45309',
-      color: '#fff',
-      border: 'none',
-      padding: '10px 16px',
-      borderRadius: '8px',
-      fontSize: '13px',
-      cursor: 'pointer',
-      zIndex: 999997,
-      boxShadow: '0 2px 10px rgba(0,0,0,0.2)',
-      fontFamily: 'system-ui, -apple-system, sans-serif',
-    });
-    document.body.appendChild(btn);
-    // Fora do menu lateral do CRM, acompanhando quando ele recolhe.
-    window.__smartTableUtil?.acompanharMenuLateral?.(btn);
-  }
-
   /* ---------------------------------------------------------------------
    * 6. AVANÇO NA FILA (página de DETALHE do cliente)
    * --------------------------------------------------------------------- */
@@ -900,7 +843,6 @@
     if (!fila) {
       paginaNaFila = false;
       removerPainel();
-      removerBotaoRetomar();
       return;
     }
 
@@ -924,12 +866,10 @@
         salvarFila(fila);
       }
       paginaNaFila = true;
-      removerBotaoRetomar(); // já estamos na fila -- não faz sentido "retomar"
     } else {
-      // Página fora da fila (navegação manual, ou reabriu o navegador na
-      // lista): se sobra fila, oferece continuar.
+      // Página fora da fila (navegação manual, ou reabriu o navegador na lista). O botão "Continuar fila anterior" saiu na v1.171.0
+      // (pedido do usuário, 15/12/2026): o chip "Fora da fila" guarda o lugar e o Alt+U retoma a fila de hoje.
       paginaNaFila = false;
-      criarBotaoRetomar(fila);
     }
 
     atualizarPainel();
@@ -984,7 +924,6 @@
     limparFila,
     validarFormatoDaFila,
     construirFilaAPartirDaPagina,
-    criarBotaoRetomar,
     irParaProximo,
     irParaAnterior,
     registrarSucessoSemAvancar,

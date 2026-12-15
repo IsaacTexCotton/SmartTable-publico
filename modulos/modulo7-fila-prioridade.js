@@ -1042,7 +1042,7 @@
    * Tenta continuar a fila por prioridade de HOJE em vez de refazer tudo
    * (pedido do usuário): reconstruir custa abrir ~140 abas e sobrescreveria a
    * fila da manhã, perdendo a posição. NÃO usa o botão "Continuar fila
-   * anterior" do Módulo 3: confirmado com o usuário que ele é só do Alt+I.
+   * anterior" do Módulo 3 (confirmado com o usuário que era só do Alt+I; removido na v1.171.0).
    *
    * @returns {boolean} true se retomou (quem chamou não deve reconstruir).
    */

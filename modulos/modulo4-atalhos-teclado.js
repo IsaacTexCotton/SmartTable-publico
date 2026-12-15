@@ -698,7 +698,7 @@
     painelAjudaEl = document.createElement('div');
     Object.assign(painelAjudaEl.style, {
       position: 'fixed',
-      bottom: '112px', // acima do botão "Continuar fila anterior" (Módulo 3), evita sobrepor
+      bottom: '112px', // era acima do botão "Continuar fila anterior" (Módulo 3, removido na v1.171.0); a posição foi mantida
       left: '16px',
       background: '#ffffff',
       border: '1px solid #d0d5dd',

@@ -27,6 +27,18 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.171.0', data: '15/12/2026',
+      mudancas: [
+        'O botão "Continuar fila anterior" foi removido (pedido do usuário: "remover de vez"). Ele era da fila do Alt+I, que já tinha sido excluída, e agora aparecia também na barra dos títulos da tela do cliente. Nada mais mudou na fila: o chip "Minha fila X de Y" / "Fora da fila", o painel Voltar/Próximo, o Alt+P/Alt+V e o Alt+U (que retoma a fila de hoje sozinho) seguem como estavam.',
+      ],
+    },
+    {
+      versao: '1.170.2', data: '15/12/2026',
+      mudancas: [
+        'Corrigido o botão "Plano": ele aparecia solto no canto da lista de clientes. O script achava que estava na tela de um cliente só porque o endereço tinha "cnpj" (a busca da lista também põe isso). Agora o Plano e o atalho Shift+Alt+P só existem na tela do cliente.',
+      ],
+    },
+    {
       versao: '1.170.1', data: '15/12/2026',
       mudancas: [
         'Corrigido o perfil do cliente depois que o CRM mudou a tela: a faixa dos sete valores (Total vencido, Vencido negociado, Vencido não negociado, Atraso atual e os demais) aparecia espremida e com texto sobreposto. O CRM colocou o novo botão "Print do resumo" junto dessa faixa e o Retorno Rápido passou a tratar os dois como se fossem a faixa. Agora ele reconhece a faixa pelos próprios cartões, e o botão do CRM fica onde o CRM o pôs.',

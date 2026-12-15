@@ -155,6 +155,8 @@
     return m ? `${m[3]}/${m[2]}/${m[1]}` : '—';
   }
   const cnpjDaPagina = () => window.__smartTableUtil?.cnpjDaPagina?.() ?? ''; // Módulo 0
+  // v1.170.2: só `?cnpj=` na URL não basta: a lista de clientes também pode levar `cnpj` (a busca) e ganhava o botão flutuante. A tela do cliente é /crm/clientes/grupo/N.
+  const naTelaDoCliente = () => !!cnpjDaPagina() && (window.__smartTableUtil?.naPaginaDoCliente?.() ?? true);
 
   /** Elemento com `classe` (as nativas, de CLASSES), texto (textContent), filhos e, só no que classe nenhuma resolve, estilo. */
   const no = (tag, classe, texto, filhos, estilo) => window.__smartTableUtil.no(tag, classe, texto, filhos, estilo); // Módulo 0
@@ -456,13 +458,13 @@
     if (!evento.altKey || !evento.shiftKey || evento.ctrlKey || evento.metaKey || evento.repeat || evento.code !== 'KeyP') return;
     if (window.__editorMensagens?.estaAberto?.() || window.__promessaRapida?.estaAberto?.()) return;
     if (!painelEl && window.__atalhosDom?.estaDigitando?.()) return;
-    if (!cnpjDaPagina()) return; // só na tela do cliente
+    if (!naTelaDoCliente()) return; // só na tela do cliente
     evento.preventDefault();
     alternarPainel();
   }
 
   function aoCarregar() {
-    if (!cnpjDaPagina()) return; // só faz sentido na página do cliente
+    if (!naTelaDoCliente()) return; // só faz sentido na página do cliente
     if (document.getElementById(CONFIG.ID_BOTAO)) return; // idempotente: um segundo DOMContentLoaded não duplica o botão
     botaoEl = criarBotao();
   }

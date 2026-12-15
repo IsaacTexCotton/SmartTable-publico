@@ -5,7 +5,7 @@
  * Gatilho é um BOTÃO discreto (decisão do usuário: "muito bem localizado e
  * escondido"), não atalho de teclado; por isso não entra no mapa do Módulo 4.
  * Fica na borda direita, centralizado na vertical: único ponto livre
- * (esquerda-inferior tem "Continuar fila"; direita-inferior tem os toasts).
+ * (esquerda-inferior tem os painéis; direita-inferior tem os toasts).
  *
  * Números: SNAPSHOT da primeira fila por prioridade do dia
  * (window.filaPrioridadeDebug.lerSnapshotProgresso(), gravado pelo Módulo 7),
