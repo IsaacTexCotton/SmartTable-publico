@@ -27,6 +27,13 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.172.0', data: '17/12/2026',
+      mudancas: [
+        'Novo botão "📊 Ler desfecho" na barra da lista de clientes (ao lado de Exportar e Importar). Escolhe um lote já exportado, lê devagar a página de cada cliente (só leitura, nada é gravado no CRM) e baixa um arquivo só com números: em que dia (corrido e útil, a contar do dia do contato) cada pagamento aconteceu, quantos títulos, quantos seguem em aberto e o quartil do valor pago. Sem nome, CNPJ nem valor exato. Para a análise de padrões da cobrança: o arquivo é juntado à ficha no PC.',
+        'Para o ensaio do dia real do pagamento: na página de UM cliente, o comando window.__retornosDesfecho.diagnosticoDaPagina() no console mostra só as datas dos pagamentos (dias atrás e dia da semana).',
+      ],
+    },
+    {
       versao: '1.171.2', data: '17/12/2026',
       mudancas: [
         'Corrigido o agradecimento de pagamento do Alt+A (e, junto, a retomada "contato de ontem" e a omissão do relatório no recontato), que tinham parado de aparecer. O CRM passou a marcar como "não efetivo" todo contato de resultado Registro (o que o Alt+S grava), e o script só reconhecia o contato de ontem se fosse efetivo. Agora o Registro volta a contar.',
