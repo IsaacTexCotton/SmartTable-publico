@@ -44,7 +44,7 @@
   // este toast confirma qual versão carregou. Só este módulo faz o aviso.
   // v1.153.0 (decisão do usuário, 03/12/2026): o toast aparece só na primeira
   // carga de cada versão (a chave guarda a última avisada); o console, sempre.
-  const VERSAO_SMARTTABLE = '1.171.1';
+  const VERSAO_SMARTTABLE = '1.171.2';
   const CHAVE_VERSAO_AVISADA = 'smarttable_versao_avisada_v1';
 
   // Cada módulo se anuncia no Módulo 0 (registrarModuloCarregado); aqui só se
@@ -273,6 +273,15 @@
   /* ---------------------------------------------------------------------
    * 3. LEITURA: CONTATO MAIS RECENTE
    * --------------------------------------------------------------------- */
+  // Um contato "conta" (efetivo) quando o CRM marca data-efetivo="true" OU quando é um REGISTRO. Na captura de 15/12/2026 o CRM passou a
+  // marcar data-efetivo="false" em todo contato de resultado REGISTRO (o que o Alt+S grava: 50 de 50), e só PROMESSA_PAGAMENTO ficou "true";
+  // na captura antiga os REGISTRO eram todos "true". Sem esta exceção, contatoRecente nunca existia depois de uma cobrança normal e sumiam
+  // o agradecimento de pagamento, a retomada ("contato de ontem") e a omissão do relatório no recontato. CAIXA_POSTAL e demais continuam
+  // valendo só pelo que o CRM marca.
+  function contatoContaComoEfetivo(item) {
+    return item.dataset.efetivo === 'true' || item.dataset.resultadoEnum === 'REGISTRO';
+  }
+
   // Varre TODOS os ".contato-item" e escolhe a data mais recente: a ordem do
   // DOM não é confirmada, e assumir que o primeiro é o mais novo dava a mesma
   // linha "contato de ontem" para clientes contatados em dias diferentes.
@@ -284,7 +293,7 @@
       const data = converterDataBr(item.dataset.data); // ex.: "10/09/2026 16:08"
       if (!data) return;
       if (!maisRecente || data.getTime() > maisRecente.data.getTime()) {
-        maisRecente = { data, efetivo: item.dataset.efetivo === 'true' };
+        maisRecente = { data, efetivo: contatoContaComoEfetivo(item) };
       }
     });
 
@@ -298,7 +307,7 @@
     return Array.from(itens)
       .map((item) => ({
         data: converterDataBr(item.dataset.data),
-        efetivo: item.dataset.efetivo === 'true',
+        efetivo: contatoContaComoEfetivo(item),
         // Quem registrou o contato (data-usuario, confirmado no HTML real).
         // Em maiúsculas: se o CRM mudar a caixa, a comparação com
         // USUARIO_NEGOCIADOR falharia em silêncio e o operador se apresentaria

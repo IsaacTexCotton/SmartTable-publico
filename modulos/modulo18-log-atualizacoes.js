@@ -27,6 +27,12 @@
 
   const LOG_ATUALIZACOES = [
     {
+      versao: '1.171.2', data: '17/12/2026',
+      mudancas: [
+        'Corrigido o agradecimento de pagamento do Alt+A (e, junto, a retomada "contato de ontem" e a omissão do relatório no recontato), que tinham parado de aparecer. O CRM passou a marcar como "não efetivo" todo contato de resultado Registro (o que o Alt+S grava), e o script só reconhecia o contato de ontem se fosse efetivo. Agora o Registro volta a contar.',
+      ],
+    },
+    {
       versao: '1.171.1', data: '15/12/2026',
       mudancas: [
         'Corrigido o Alt+B: ele deixou de abrir o cliente direto e caía sempre na lista do CRM. O CRM passou a entregar a lista de clientes por outro caminho (/crm/clientes/dados, em vez de embutida na página), e o script procurava no lugar antigo. Agora lê do endereço novo. Pelo mesmo motivo voltam a funcionar tudo que lê a lista: fila por prioridade (Alt+U), diário, lembretes de bloqueio, aviso de suspensão, checagem de retornos, exportar e importar retornos e o plano da carteira.',
